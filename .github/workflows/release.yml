@@ -4,7 +4,7 @@
 # file.
 name: release
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] the job runs only after a check of a push to main, never a pull request's
     workflows: [check]
     types: [completed]
     branches: [main]
