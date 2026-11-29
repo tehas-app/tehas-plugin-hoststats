@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { grantProblems, LIVE_NAMES } from "./grants.ts";
 
 export interface Problem {
   file: string;
@@ -33,7 +34,7 @@ export const STRICT_FAMILY = [
 
 /** The grants the schema knows, as a person writes them. */
 export const KNOWN_GRANTS =
-  "view:<id>, skill:<id>, action:<id>, keep, clock:daily@HH:MM, clock:mon-fri@HH:MM, every:<n>m, every:<n>h, product, history, model:<tokens>, model:images, viewer:login, feed:<name>, live:<name>, menu, view, model, record";
+  "view:<id>, skill:<id>, action:<id>, keep, every:<n>m or every:<n>h (1m to 720h), clock:<days>@<HH:MM,...> (days daily, mon to sun, or ranges as mon-fri), product, history, model:<tokens>, model:images, viewer:login, issue:draft, issue:advisory, feed:<name>, live:status, live:running, live:analytics, live:plugins, menu, view, model, record";
 
 export const say = (p: Problem) => `${p.file}: ${p.field}: ${p.what}; ${p.fix}`;
 
@@ -83,8 +84,17 @@ export function validateSchema(v: Json, s: Schema, at: string, out: string[]): v
 // What each host call needs (spec v2 part 5). A call outside this table is
 // not a host function of this spec revision.
 const CALLS: { call: RegExp; name: string; needs: (asks: string[]) => boolean; grant: string }[] = [
-  { call: /["'`]\/state\//, name: "fs on /state", needs: (a) => a.includes("keep"), grant: "keep" },
+  { call: /["'`]\/state(\/|["'`])/, name: "fs on /state", needs: (a) => a.includes("keep"), grant: "keep" },
+  {
+    call: /["'`]\/product(\/|["'`])/,
+    name: "fs on /product",
+    needs: (a) => a.includes("product") || a.includes("history"),
+    grant: "product",
+  },
+  { call: /["'`]\/history(\/|["'`])/, name: "fs on /history", needs: (a) => a.includes("history"), grant: "history" },
   { call: /\bgit\.\w+\(/, name: "git", needs: (a) => a.includes("product") || a.includes("history"), grant: "product" },
+  { call: /["'`]\/out\/_tehas\/draft\.json["'`]/, name: "the draft (/out/_tehas/draft.json)", needs: (a) => a.includes("issue:draft"), grant: "issue:draft" },
+  { call: /\bissue\.advisory\(/, name: "issue.advisory", needs: (a) => a.includes("issue:advisory"), grant: "issue:advisory" },
   { call: /\bmodel\.chat\(/, name: "model.chat", needs: (a) => a.some((x) => x.startsWith("model:") || x === "model"), grant: "model:<tokens>" },
 ];
 
@@ -154,6 +164,16 @@ export function check(root: string): Problem[] {
   asks.forEach((a, i) => {
     if (!KNOWN.test(a)) add("tehas-plugin.json", `asks[${i}]`, `unknown grant "${a}"; known: ${KNOWN_GRANTS}`, "ask only for a known grant");
   });
+  // The words whose value the floating spec fixes: every:, clock: and live:.
+  // A word refused here is not also reported as unused.
+  const malformed = new Set<number>();
+  for (const g of grantProblems(asks)) {
+    if (g.at === null) add("tehas-plugin.json", "asks", g.what, g.fix);
+    else if (KNOWN.test(asks[g.at] ?? "")) {
+      malformed.add(g.at);
+      add("tehas-plugin.json", `asks[${g.at}]`, g.what, g.fix);
+    }
+  }
   const views = Array.isArray(manifest.views) ? (manifest.views as { [k: string]: Json }[]) : [];
   // A skill is named by its path; its id is its folder, as `skill:<id>` asks it.
   const skills = (Array.isArray(manifest.skills) ? manifest.skills : [])
@@ -166,6 +186,10 @@ export function check(root: string): Problem[] {
   views.forEach((v, i) => {
     if (typeof v.entry === "string" && !exists(v.entry))
       add("tehas-plugin.json", `views[${i}].entry`, `${v.entry} does not exist`, "run bin/build, or point it at the view's page in dist/view/");
+  });
+  (Array.isArray(manifest.hooks) ? (manifest.hooks as { [k: string]: Json }[]) : []).forEach((h, i) => {
+    if (typeof h.entry === "string" && !exists(h.entry))
+      add("tehas-plugin.json", `hooks[${i}].entry`, `${h.entry} does not exist`, "run bin/build, or point it at the hook's module in dist/driver/");
   });
   for (const [i, s] of skills.entries()) {
     const field = `skills[${i}]`;
@@ -180,8 +204,52 @@ export function check(root: string): Problem[] {
     }
     const text = read(s.path);
     if (stat.size > 16384) add(s.path, "(file)", "is over 16 KiB", "shorten it");
-    if (!/^# \S/.test(text)) add(s.path, "line 1", "does not start with a `# ` heading", "start the skill with its title as a `# ` heading");
-    if (text.trim().split("\n").length < 3) add(s.path, "(file)", "has no body under its heading", "say what the skill teaches");
+    // A skill may lead with a frontmatter block, which the host reads for
+    // its `description`, `chats` and `entry` (tehas-factory#3371); the `# `
+    // title must be the first line after it. Each key is checked, and no
+    // other key is allowed, so a typo can't quietly widen where it shows.
+    let body = text;
+    let bodyLine = 1;
+    if (text.includes("\r")) {
+      add(s.path, "(file)", "has CR line endings", "save it with LF line endings");
+      continue;
+    }
+    if (text.startsWith("---\n")) {
+      const end = text.indexOf("\n---\n", 3);
+      const block = end < 0 ? "" : end < 4 ? "" : text.slice(4, end);
+      if (end < 0 || /^# /m.test(block)) {
+        add(s.path, "(file)", "opens a frontmatter block that never closes before the title", "close it with a --- line, or remove it");
+        continue;
+      }
+      // Each value is plain text a YAML reader takes as the same string:
+      // no ": ", no " #", no quotes, and each key once.
+      const seen = new Set<string>();
+      for (const line of block.split("\n")) {
+        if (line === "") continue;
+        const m = /^([a-z]+): (.+)$/.exec(line);
+        if (!m) {
+          add(s.path, "frontmatter", `"${line}" is no "key: value" line`, "write each key as key: value");
+          continue;
+        }
+        const [, key, value] = m as unknown as [string, string, string];
+        if (seen.has(key)) add(s.path, `frontmatter.${key}`, "is given twice", "give each key once");
+        seen.add(key);
+        if (key === "chats") {
+          if (!/^\[[a-z-]+(, [a-z-]+)*\]$/.test(value)) add(s.path, "frontmatter.chats", `"${value}" is no list of chat ids`, "write it as [obeya, wizard]");
+        } else if (key !== "description" && key !== "entry") {
+          add(s.path, `frontmatter.${key}`, "is no key a skill has", "use description, chats or entry (tehas-factory#3371)");
+        } else if (/: | #|^["'[{>|&*!%@`]/.test(value)) {
+          add(s.path, `frontmatter.${key}`, `"${value}" would not read as plain text`, 'leave out ": ", " #" and a leading quote or bracket');
+        }
+      }
+      if (!seen.has("description")) add(s.path, "frontmatter.description", "is missing", "say what the skill is for in one line (the host shows it)");
+      const rest = text.slice(end + 5);
+      const lead = rest.length - rest.replace(/^\n+/, "").length;
+      body = rest.slice(lead);
+      bodyLine = text.slice(0, end + 5).split("\n").length + lead;
+    }
+    if (!/^# \S/.test(body)) add(s.path, `line ${bodyLine}`, "does not start with a `# ` heading", "start the skill with its title as a `# ` heading");
+    if (body.trim().split("\n").length < 3) add(s.path, "(file)", "has no body under its heading", "say what the skill teaches");
   }
 
   // WebAssembly modules (spec v2 part 1.1): listed, named, pure, in size.
@@ -233,14 +301,32 @@ export function check(root: string): Problem[] {
     }
   };
   if (fs.existsSync(path.join(root, "dist/driver"))) walk("");
-  const driverText = driverFiles.map((f) => read(`dist/driver/${f}`)).join("\n");
+  // Every other part the operator runs (a run.module entry, a shim) is read
+  // for grant fit too: every tehas call in dist/ must be covered (spec part
+  // 3). bin/build checks those parts' files; here only their .js is read.
+  const runFiles: string[] = [];
+  const walkRun = (rel: string) => {
+    for (const name of fs.readdirSync(path.join(root, "dist", rel)).sort()) {
+      const r = `${rel}/${name}`;
+      const st = fs.lstatSync(path.join(root, "dist", r));
+      if (st.isDirectory() && !st.isSymbolicLink()) walkRun(r);
+      else if (st.isFile() && r.endsWith(".js")) runFiles.push(r);
+    }
+  };
+  if (fs.existsSync(path.join(root, "dist")))
+    for (const top of fs.readdirSync(path.join(root, "dist")).sort()) {
+      if (["driver", "view", "vendor", "wasm"].includes(top)) continue;
+      if (fs.lstatSync(path.join(root, "dist", top)).isDirectory()) walkRun(top);
+    }
+  const driverText = [...driverFiles.map((f) => read(`dist/driver/${f}`)), ...runFiles.map((f) => read(`dist/${f}`))].join("\n");
   // Each grant the schema knows, and what uses it. A grant with no rule here
   // is refused, so a new grant needs its rule before any plugin can ask it.
   const actions = manifest.actions && typeof manifest.actions === "object" && !Array.isArray(manifest.actions) ? Object.keys(manifest.actions) : [];
   const usesGit = /\bgit\.\w+\(/.test(driverText);
   const usesModel = /\bmodel\.chat\(/.test(driverText);
-  // The scope is the driver alone, on purpose: a view can't reach an input.
-  // bin/build lets a view import only Solid and its own ./ files, never
+  // The scope is what the operator runs, never a view: a view can't reach
+  // an input. bin/build lets a view import only Solid, its own files and
+  // its verified dist/vendor/ libraries, never
   // `tehas`, and sim/stub/register.ts wires the stub's fs behind the driver
   // only, so a view's data comes over its port and nothing else.
   // Each input the driver reads, by its literal path: a feed:<name> or
@@ -262,6 +348,8 @@ export function check(root: string): Problem[] {
         );
       else if (!name)
         add("dist/driver", `fs on /${kind}`, `"${p}" is no ${word} path`, `a ${word} is read at "/${kind}/<name>.json", <name> as in its ${kind}:<name> grant`);
+      else if (kind === "live" && !LIVE_NAMES.includes(name))
+        add("dist/driver", "fs on /live", `"${p}" names no live input`, `read one of ${LIVE_NAMES.map((n) => `/live/${n}.json`).join(", ")}`);
       else {
         inputReads[kind].add(name);
         if (!asks.includes(`${kind}:${name}`))
@@ -276,12 +364,19 @@ export function check(root: string): Problem[] {
     { grant: /^(clock|every):/, uses: () => /["']clock["']/.test(driverText), unused: 'the driver handles no ctx.trigger "clock"' },
     { grant: /^feed:/, uses: (a) => inputReads.feed.has(a.slice(5)), unused: 'the driver names no "/feed/<name>.json" for it' },
     { grant: /^live:/, uses: (a) => inputReads.live.has(a.slice(5)), unused: 'the driver names no "/live/<name>.json" for it' },
-    { grant: /^keep$/, uses: () => /["'`]\/state\//.test(driverText), unused: "the driver names no /state path" },
+    { grant: /^keep$/, uses: () => /["'`]\/state(\/|["'`])/.test(driverText), unused: "the driver names no /state path" },
     {
-      grant: /^(product|history)$/,
-      uses: () => usesGit || /["'`]\/(product|work)\//.test(driverText),
+      grant: /^product$/,
+      uses: () => usesGit || /["'`]\/(product|work)(\/|["'`])/.test(driverText),
       unused: "the driver calls no git.* and reads no /product path",
     },
+    {
+      grant: /^history$/,
+      uses: () => usesGit || /["'`]\/(product|work|history)(\/|["'`])/.test(driverText),
+      unused: "the driver calls no git.* and reads no /product or /history path",
+    },
+    { grant: /^issue:draft$/, uses: () => /["'`]\/out\/_tehas\/draft\.json["'`]/.test(driverText), unused: 'the driver writes no "/out/_tehas/draft.json"' },
+    { grant: /^issue:advisory$/, uses: () => /\bissue\.advisory\(/.test(driverText), unused: "the driver calls no issue.advisory" },
     { grant: /^model:[0-9]+$/, uses: () => usesModel, unused: "the driver calls no model.chat" },
     { grant: /^model:images$/, uses: () => usesModel && asks.some((x) => /^model:[0-9]+$/.test(x)), unused: "it needs model.chat and a model:<tokens> grant" },
     {
@@ -300,7 +395,7 @@ export function check(root: string): Problem[] {
     return rule.uses(a) ? null : rule.unused;
   };
   asks.forEach((a, i) => {
-    if (!KNOWN.test(a)) return;
+    if (!KNOWN.test(a) || malformed.has(i)) return;
     const why = unusedWhy(a);
     if (why) add("tehas-plugin.json", `asks[${i}]`, `"${a}" is declared but no part uses it (${why})`, "remove it from asks, or add the part that uses it");
   });
@@ -351,6 +446,24 @@ export function check(root: string): Problem[] {
     add("architecture.toml", "files", `its globs could not be checked (${why})`, "fix what it names");
   }
 
+  // AGENTS.md's opening says what the repository is. A plugin other than the
+  // example that still has the example's opening tells every agent that reads
+  // it that its code is a sample, not to be extended.
+  if (
+    manifest.name !== "example" &&
+    exists("AGENTS.md") &&
+    /<!-- opening -->[\s\S]*?the example plugin, and the template[\s\S]*?<!-- \/opening -->/.test(read("AGENTS.md"))
+  )
+    add(
+      "AGENTS.md",
+      "opening",
+      "still says this repository is the example plugin",
+      "write this plugin's own opening between the opening markers, as bin/new does",
+    );
+  for (const f of ["README.md", "AGENTS.md"])
+    if (manifest.name !== "example" && exists(f) && read(f).includes("<!-- example-only -->"))
+      add(f, "example-only", "still holds the example's own text", "remove each <!-- example-only --> block, as bin/new does");
+
   // tehas.toml, read with Python's TOML reader (architecture.py checks it too).
   try {
     const toml = JSON.parse(
@@ -370,7 +483,7 @@ export function check(root: string): Problem[] {
       else if (v !== allowed[k]) add("tehas.toml", `platform.${k}`, `is ${JSON.stringify(v)}`, `write ${k} = "${allowed[k]}"`);
     }
     if (exists("src/wasm") && !toml.platform?.rust)
-      add("tehas.toml", "platform.rust", "is not declared, but src/wasm/score/ is Rust", 'write rust = "1.x" under [platform]');
+      add("tehas.toml", "platform.rust", "is not declared, but src/wasm/ holds Rust", 'write rust = "1.x" under [platform]');
     if (!exists("src/wasm") && toml.platform?.rust) add("tehas.toml", "platform.rust", "is declared, but nothing here is Rust", "remove the rust line");
     if (toml.platform?.typescript !== "7.x") add("tehas.toml", "platform.typescript", "is not declared", 'write typescript = "7.x" under [platform]');
   } catch (e) {

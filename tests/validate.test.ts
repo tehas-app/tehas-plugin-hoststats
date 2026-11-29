@@ -78,6 +78,51 @@ test("a declared part whose file does not exist", () => {
   assert.deepEqual(p, ["tehas-plugin.json: views[0].entry: dist/view/gone.html does not exist; run bin/build, or point it at the view's page in dist/view/"]);
 });
 
+test("a hook names its point as hook:<when>:<event> and its module in dist/driver/", () => {
+  const p = after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      v.hooks = [
+        { at: "hook:after:change.offered", entry: "dist/driver/main.js" },
+        { at: "hook:after:change.offered=deny", entry: "dist/driver/main.js" },
+        { at: "hook:after:change.offered", entry: "dist/driver/gone.js" },
+        { at: "hook:before:merge", entry: "dist/view/index.html" },
+        { at: "hook:after:pull-request.opened", entry: "dist/driver/main.js" },
+      ];
+    }),
+  );
+  assert.equal(p.length, 3, p.join("\n"));
+  assert.match(p[0] ?? "", /^tehas-plugin\.json: hooks\[1\]\.at: "hook:after:change\.offered=deny" does not match /);
+  assert.match(p[1] ?? "", /^tehas-plugin\.json: hooks\[3\]\.entry: "dist\/view\/index\.html" does not match /);
+  assert.equal(p[2], "tehas-plugin.json: hooks[2].entry: dist/driver/gone.js does not exist; run bin/build, or point it at the hook's module in dist/driver/");
+});
+
+test("a vendored library's upstream is npm:<name>@<version> or git:github.com/<owner>/<repo>@<commit>, nothing else", () => {
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  const good = [`npm:elkjs@0.9.3`, `npm:@xterm/xterm@5.5.0`, `npm:test-lib@1.0.0-rc.1`, `git:github.com/test-owner/test-repo.js@${commit}`];
+  const bad = [
+    "https://registry.npmjs.org/elkjs/-/elkjs-0.9.3.tgz",
+    "npm:elkjs@^0.9.3",
+    "npm:elkjs@01.02.03",
+    "npm:elkjs@1.0.0-..",
+    "npm:elkjs@1.0.0+build",
+    "git:github.com/test-owner/test-repo@main",
+    `git:example.com/a/b@${commit}`,
+    `git:github.com/../..@${commit}`,
+    `git:github.com/test-owner/.@${commit}`,
+    `git:github.com/test_owner/test-repo@${commit}`,
+  ];
+  const p = after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      v.vendor = Object.fromEntries([...good, ...bad].map((u, i) => [`lib${i}`, { version: "1.0.0", upstream: u, files: {} }]));
+    }),
+  );
+  assert.deepEqual(
+    p.map((x) => x.split(":")[1]?.trim()),
+    bad.map((_, i) => `vendor.lib${good.length + i}.upstream`),
+    p.join("\n"),
+  );
+});
+
 test("an unknown grant names the grants that are known", () => {
   const p = after((d) =>
     json(d, "tehas-plugin.json", (v) => {
@@ -90,12 +135,9 @@ test("an unknown grant names the grants that are known", () => {
 // Every grant the schema knows that no part of hoststats uses, with its reason.
 const UNUSED: [string, string][] = [
   ["product", "the driver calls no git.* and reads no /product path"],
-  ["history", "the driver calls no git.* and reads no /product path"],
-  ["model:1000", "the driver calls no model.chat"],
-  ["model:images", "it needs model.chat and a model:<tokens> grant"],
+  ["history", "the driver calls no git.* and reads no /product or /history path"],
   ["record", "no host function of this spec revision writes a record"],
   ["view", "name each view instead: view:<id>"],
-  ["model", "a model grant names its tokens: model:<tokens>"],
   ["keep", "the driver names no /state path"],
   ["view:other", "no entry in views has that id"],
   ["skill:other", "no path in skills is in that folder"],
@@ -112,6 +154,30 @@ for (const [grant, why] of UNUSED) {
         }),
       ),
       [`tehas-plugin.json: asks[4]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`],
+    );
+  });
+}
+
+// A model grant also puts every:1m under the 1h floor (floating spec 1.6),
+// so each of these names both problems.
+const UNUSED_MODEL: [string, string][] = [
+  ["model:1000", "the driver calls no model.chat"],
+  ["model:images", "it needs model.chat and a model:<tokens> grant"],
+  ["model", "a model grant names its tokens: model:<tokens>"],
+];
+
+for (const [grant, why] of UNUSED_MODEL) {
+  test(`an unused grant: ${grant}, which also floors every:1m`, () => {
+    assert.deepEqual(
+      after((d) =>
+        json(d, "tehas-plugin.json", (v) => {
+          asks(v).push(grant);
+        }),
+      ),
+      [
+        'tehas-plugin.json: asks[3]: "every:1m" is under the 1h floor of a plugin with a model grant; ask every:1h or longer',
+        `tehas-plugin.json: asks[4]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`,
+      ],
     );
   });
 }
@@ -142,6 +208,29 @@ test("every:1m is used while the driver handles the clock trigger, and unused wh
 
 const reads = (d: string, ...paths: string[]) =>
   edit(d, "dist/driver/main.js", (s) => `${s}\n${paths.map((p, i) => `export const feed${i} = ${p};`).join("\n")}\n`);
+
+test("a /history read needs history, and history is used by one", () => {
+  const without = after((d) => reads(d, '"/history/head.json"'));
+  assert.equal(without.length, 1, without.join("\n"));
+  assert.match(without[0] ?? "", /fs on \/history/);
+  assert.match(without[0] ?? "", /history/);
+  const withGrant = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("history");
+    });
+    reads(d, '"/history/head.json"');
+  });
+  assert.deepEqual(withGrant, []);
+});
+
+test("grant fit reads every part the operator runs, not only dist/driver/", () => {
+  const p = after((d) => {
+    fs.mkdirSync(path.join(d, "dist/child"), { recursive: true });
+    fs.writeFileSync(path.join(d, "dist/child/scan.js"), 'import { fs } from "tehas";\nexport const h = () => fs.read("/history/head.json");\n');
+  });
+  assert.equal(p.length, 1, p.join("\n"));
+  assert.match(p[0] ?? "", /fs on \/history/);
+});
 
 test("a second feed read that no grant covers", () => {
   const p = after((d) => reads(d, '"/feed/mesh.json"'));
@@ -244,6 +333,108 @@ test("a check whose glob matches no file, as when it is copied from another plug
 test("a check's globs that cannot be read name why", () => {
   const p = after((d) => fs.rmSync(path.join(d, "scripts", "architecture.py")));
   assert.ok(p.includes("architecture.toml: files: its globs could not be checked (scripts/architecture.py is missing); fix what it names"), p.join("\n"));
+});
+
+test("a plugin other than the example that keeps the example's AGENTS.md opening", () => {
+  const p = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      v.name = "demo";
+    });
+    edit(d, "AGENTS.md", (s) =>
+      s.replace(
+        /(<!-- opening -->\n)[\s\S]*?(\n<!-- \/opening -->)/,
+        "$1This repository is a sample: the example plugin, and the template\nrepository new tehas plugins start from.$2",
+      ),
+    );
+  });
+  assert.ok(
+    p.includes(
+      "AGENTS.md: opening: still says this repository is the example plugin; write this plugin's own opening between the opening markers, as bin/new does",
+    ),
+    p.join("\n"),
+  );
+});
+
+test("a /product read, or a root listing, with no product grant is refused, and a root listing counts as a use", () => {
+  const uncovered = after((d) => edit(d, "dist/driver/main.js", (s) => `${s}\nexport const p = "/product/x.json";\n`));
+  assert.ok(uncovered.includes('tehas-plugin.json: asks: the driver calls fs on /product, which no grant covers; add "product" to asks'), uncovered.join("\n"));
+  const root = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("product");
+    });
+    edit(d, "dist/driver/main.js", (s) => `${s}\nexport const p = "/product";\n`);
+  });
+  assert.deepEqual(root, []);
+});
+
+test("issue:advisory: unused when never called, and a call with no grant is refused", () => {
+  const unused = after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("issue:advisory");
+    }),
+  );
+  assert.deepEqual(unused, [
+    'tehas-plugin.json: asks[4]: "issue:advisory" is declared but no part uses it (the driver calls no issue.advisory); remove it from asks, or add the part that uses it',
+  ]);
+  const uncovered = after((d) => edit(d, "dist/driver/main.js", (s) => `${s}\nexport const f = (i) => i.issue.advisory({});\n`));
+  assert.ok(
+    uncovered.includes('tehas-plugin.json: asks: the driver calls issue.advisory, which no grant covers; add "issue:advisory" to asks'),
+    uncovered.join("\n"),
+  );
+});
+
+test("issue:advisory with its call is no problem, and neither model:0 nor another issue: word is a grant", () => {
+  const clean = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("issue:advisory");
+    });
+    edit(d, "dist/driver/main.js", (s) => `${s}\nexport const f = (i) => i.issue.advisory({});\n`);
+  });
+  assert.deepEqual(clean, []);
+  for (const word of ["model:0", "model:007", "issue:bug"]) {
+    const p = after((d) =>
+      json(d, "tehas-plugin.json", (v) => {
+        asks(v).push(word);
+      }),
+    );
+    assert.ok(
+      p.some((x) => x.includes(`unknown grant "${word}"`)),
+      `${word}\n${p.join("\n")}`,
+    );
+  }
+});
+
+test("issue:draft: unused unless the driver names the draft, and the draft needs the grant", () => {
+  const unused = after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("issue:draft");
+    }),
+  );
+  assert.deepEqual(unused, [
+    'tehas-plugin.json: asks[4]: "issue:draft" is declared but no part uses it (the driver writes no "/out/_tehas/draft.json"); remove it from asks, or add the part that uses it',
+  ]);
+  const uncovered = after((d) => edit(d, "dist/driver/main.js", (s) => `${s}\nexport const draft = "/out/_tehas/draft.json";\n`));
+  assert.ok(
+    uncovered.includes('tehas-plugin.json: asks: the driver calls the draft (/out/_tehas/draft.json), which no grant covers; add "issue:draft" to asks'),
+    uncovered.join("\n"),
+  );
+  const clean = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("issue:draft");
+    });
+    edit(d, "dist/driver/main.js", (s) => `${s}\nexport const draft = "/out/_tehas/draft.json";\n`);
+  });
+  assert.deepEqual(clean, []);
+});
+
+test("a plugin other than the example that keeps an example-only block", () => {
+  const p = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      v.name = "demo";
+    });
+    edit(d, "README.md", (s) => `${s}\n<!-- example-only -->\nx\n<!-- /example-only -->\n`);
+  });
+  assert.ok(p.includes("README.md: example-only: still holds the example's own text; remove each <!-- example-only --> block, as bin/new does"), p.join("\n"));
 });
 
 test("an action that is not asked for", () => {
@@ -394,4 +585,107 @@ test("bin/validate refuses a dist/ that is not what src/ builds to, with no git 
   } finally {
     remove(dir);
   }
+});
+
+// The floating spec's grant grammar (part 1.6, schedules; part 5.5, live:).
+// hoststats's every:1m is swapped for the words under test, so they start
+// at asks[3].
+const schedule = (...words: string[]) =>
+  after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      v.asks = [...asks(v).filter((a) => !/^(clock|every):/.test(a)), ...words];
+    }),
+  );
+const at3 = (what: string, fix: string) => `tehas-plugin.json: asks[3]: ${what}; ${fix}`;
+
+test("every: runs from 1m to 720h, written in its largest whole unit", () => {
+  for (const w of ["every:1m", "every:5m", "every:59m", "every:90m", "every:1h", "every:6h", "every:720h"]) assert.deepEqual(schedule(w), [], w);
+});
+
+test("every: law 5: every:30s, every:60m, every:6, every:721h and every:0m are refused", () => {
+  const range = "ask a period from every:1m to every:720h (floating spec 1.6)";
+  const cases: [string, string, string][] = [
+    ["every:30s", '"every:30s" is no every:<n>m or every:<n>h', "write the period in whole minutes or hours, from every:1m to every:720h (floating spec 1.6)"],
+    ["every:60m", '"every:60m" is not the period\'s one spelling', 'write "every:1h", in its largest whole unit with no leading zero'],
+    ["every:120m", '"every:120m" is not the period\'s one spelling', 'write "every:2h", in its largest whole unit with no leading zero'],
+    ["every:05m", '"every:05m" is not the period\'s one spelling', 'write "every:5m", in its largest whole unit with no leading zero'],
+    ["every:6", '"every:6" has no unit', 'write "every:6h", or "every:6m" for minutes'],
+    ["every:721h", '"every:721h" is outside 1m to 720h', range],
+    ["every:43260m", '"every:43260m" is outside 1m to 720h', range],
+    ["every:0m", '"every:0m" is outside 1m to 720h', range],
+  ];
+  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at3(what, fix)], w);
+});
+
+test("every: law 5: a plugin with a model grant has a floor of 1h", () => {
+  const p = schedule("every:30m", "model:1000");
+  assert.ok(p.includes(at3('"every:30m" is under the 1h floor of a plugin with a model grant', "ask every:1h or longer")), p.join("\n"));
+  assert.ok(!schedule("every:1h", "model:1000").some((x) => x.includes("floor")));
+});
+
+test("clock: days are daily, or mon to sun and forward ranges; times are 24-hour HH:MM", () => {
+  for (const w of ["clock:daily@06:00", "clock:mon-fri@06:00,18:30", "clock:sat,sun@09:00", "clock:mon,wed-fri@00:00,23:59"])
+    assert.deepEqual(schedule(w), [], w);
+});
+
+test("clock: law 9: clock:daily@24:00 and clock:tue-mon@06:00 are refused, as is any other malformed word", () => {
+  const days = "write daily alone, or days from mon to sun and forward ranges of them, as mon-fri (floating spec 1.6)";
+  const times = "write each time as HH:MM, from 00:00 to 23:59 (floating spec 1.6)";
+  const cases: [string, string, string][] = [
+    ["clock:daily@24:00", '"clock:daily@24:00": "24:00" is no 24-hour time', times],
+    ["clock:sat@6:00", '"clock:sat@6:00": "6:00" is no 24-hour time', times],
+    ["clock:daily@06:00:00", '"clock:daily@06:00:00": "06:00:00" is no 24-hour time', times],
+    ["clock:tue-mon@06:00", '"clock:tue-mon@06:00": "tue-mon" is no forward range', days],
+    ["clock:mon-mon@06:00", '"clock:mon-mon@06:00": "mon-mon" is no forward range', days],
+    ["clock:weekdays@06:00", '"clock:weekdays@06:00": "weekdays" is no day', days],
+    ["clock:daily,sat@06:00", '"clock:daily,sat@06:00": "daily" is no day', days],
+    ["clock:daily", '"clock:daily" is no clock:<days>@<times>', "write it as clock:mon-fri@06:00 (floating spec 1.6)"],
+  ];
+  for (const [w, what, fix] of cases) assert.deepEqual(schedule(w), [at3(what, fix)], w);
+});
+
+test("clock: law 9: five clock: words, or 25 times a day, are refused", () => {
+  const five = schedule("clock:mon@01:00", "clock:tue@01:00", "clock:wed@01:00", "clock:thu@01:00", "clock:fri@01:00");
+  assert.deepEqual(five, ["tehas-plugin.json: asks: holds 5 clock: words; a plugin holds at most 4, so put the times in fewer words"]);
+  assert.deepEqual(schedule("clock:mon@01:00", "clock:tue@01:00", "clock:wed@01:00", "clock:thu@01:00"), []);
+  const hours = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).join(",");
+  assert.deepEqual(schedule(`clock:daily@${hours}`), []);
+  // A time two words share runs once, so it counts once.
+  assert.deepEqual(schedule(`clock:daily@${hours}`, "clock:mon@05:00"), []);
+  assert.deepEqual(schedule(`clock:daily@${hours}`, "clock:wed,sat@05:30"), [
+    "tehas-plugin.json: asks: has 25 times on wed; a plugin holds at most 24 times a day, so ask fewer",
+  ]);
+});
+
+test("clock: a day or time written twice in one word is accepted and counts once", () => {
+  assert.deepEqual(schedule("clock:mon,mon@06:00,06:00"), []);
+  const hours = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).join(",");
+  assert.deepEqual(schedule(`clock:daily@${hours},00:00`), []);
+});
+
+test("law 13: a plugin with both every: and clock: is refused, and one every: is the only period", () => {
+  assert.deepEqual(schedule("every:1h", "clock:daily@06:00"), [
+    "tehas-plugin.json: asks: holds both every: and clock:; keep one of them, since a plugin has one schedule kind",
+  ]);
+  assert.deepEqual(schedule("every:1h", "every:2h"), ["tehas-plugin.json: asks: holds 2 every: words; keep one, the shortest period the plugin wants"]);
+});
+
+test("live: names one of status, running, analytics and plugins", () => {
+  const all = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("live:status", "live:running", "live:analytics", "live:plugins");
+    });
+    reads(d, '"/live/status.json"', '"/live/running.json"', '"/live/analytics.json"', '"/live/plugins.json"');
+  });
+  assert.deepEqual(all, []);
+  const unknown = after((d) => {
+    json(d, "tehas-plugin.json", (v) => {
+      asks(v).push("live:queue");
+    });
+    reads(d, '"/live/queue.json"');
+  });
+  assert.deepEqual(unknown, [
+    'tehas-plugin.json: asks[4]: "live:queue" is no live name; ask one of live:status, live:running, live:analytics, live:plugins (floating spec 5.5)',
+    'dist/driver: fs on /live: "/live/queue.json" names no live input; read one of /live/status.json, /live/running.json, /live/analytics.json, /live/plugins.json',
+  ]);
 });
