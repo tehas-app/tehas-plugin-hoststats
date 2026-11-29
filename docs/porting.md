@@ -33,6 +33,9 @@ template's `docs/porting.md`; this is what it took here.
    `dist/`. The asks are the least the parts use: `view:host`,
    `feed:host`, `action:refresh`. `keep` and `menu` are not asked: the
    run writes no `/state`, and the view opens as a dock, not a page.
+   Later the manifest asked `every:1m` and moved to `"spec":
+   "2.0.0-r11"`, revision 11 having the same interface for an ordinary
+   plugin as revision 10, which gave `every:`.
 5. The `Dockerfile`, `.tehas/` and the `node:test` tests went. The tests
    live in `tests/` on the stub: the driver's byte-for-byte golden (the
    1.x fixture's hash), the model port of the 1.x `data.test.mjs`, and a

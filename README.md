@@ -6,7 +6,7 @@ memory), the busiest processes and the factory's units, and calls a
 snapshot older than 30 seconds stale. It is the Host panel of tehas 1.x,
 which tehas 2.0 takes out of core, as a plugin. `tehas top` stays in core.
 
-Under plugin spec v2 (revision 8) the plugin has no container and no
+Under plugin spec v2 (revision 11) the plugin has no container and no
 network of its own. tehas writes the host snapshot at `/feed/host.json`
 (the `feed:host` input, the mount of tehas-factory#3372); a run reads it
 and copies the bytes, unchanged, to `/out/host.json`. The view runs in the
@@ -64,7 +64,7 @@ view, and requires the panels to be equal.
 
 ```
 tehas.toml             the standard and the toolchains
-tehas-plugin.json      the manifest (spec 2.0.0-r8)
+tehas-plugin.json      the manifest (spec 2.0.0-r11)
 src/driver/            the run: read /feed/host.json, write it to /out
 src/view/              the Solid view: model, render, entry
 sim/                   the stub and the scenarios, development only

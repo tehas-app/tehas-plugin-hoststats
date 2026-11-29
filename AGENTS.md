@@ -10,7 +10,7 @@ https://github.com/tehas-app/tehas-standard/tree/main/v3 (`plugins.md`,
 This repository is the tehas plugin `hoststats`. It started from the example plugin (tehas-app/tehas-plugin-example); its parts are this plugin's own now.
 <!-- /opening -->
 
-The plugin follows plugin spec v2, revision 8 (the operator). `README.md` has the map
+The plugin follows plugin spec v2, revision 11 (the operator). `README.md` has the map
 and the commands; the template's `skills/make-a-plugin/SKILL.md`
 (tehas-app/tehas-plugin-example) has the whole path.
 
