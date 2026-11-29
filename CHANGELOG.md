@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A timed run each minute: the manifest asks `every:1m`, and each timed
+  run copies the snapshot as a press does. A run that stands for missed
+  dues copies once. The simulator plays a timed run and a press.
 - Ported to plugin spec v2, revision 8, on the tehas-plugin-example
   template: no container and no network, the driver reads the
   `feed:host` input at `/feed/host.json` and copies it, unchanged, to
@@ -12,8 +15,7 @@
   1.x view drawing the same snapshot (the 1.x view code is kept under
   `tests/golden/1x/`).
 - The 1.x refresh, Dockerfile and manifest are gone; the 5-second feed
-  poll goes with them, and the timed run returns with `every:` at
-  tehas-factory#3309.
+  poll goes with them.
 
 ## 1.x
 

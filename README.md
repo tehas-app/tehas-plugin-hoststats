@@ -20,6 +20,7 @@ host pushes over its port, and asks for a fresh reading with one press.
 | `view:host` | The one view, a dock panel |
 | `feed:host` | The read of `/feed/host.json`, the host snapshot tehas samples |
 | `action:refresh` | The view's press: one run that copies the snapshot now |
+| `every:1m` | A timed run each minute, the shortest period a plugin with no model grant may ask |
 
 Writing `/out` needs no grant, so the run's copy asks for nothing beyond
 what is above. There is no `keep`: the plugin keeps no state, and its 1.x
@@ -27,15 +28,19 @@ refresh never wrote `/state`.
 
 ## When it runs
 
-A press of "refresh", or a run by hand. The 1.x view polled its feed every
-5 seconds; under spec v2 the view fetches nothing, so the 1.x poll has no
-port-side equivalent. Pressing Refresh runs the driver again and shows
-its answer on the status line; the drawn snapshot comes from the output the
-host pushes to the frame, and follows every re-push the view wrapper of
-tehas-factory#3305 gives. The timed run
-(`every:1m`, matching the 5-second sampling closely enough for a stale
-marker) waits on the `every:` and `clock:` triggers of tehas-factory#3309,
-and the live view frame waits on the view wrapper of tehas-factory#3305.
+A timed run each minute (`every:1m`), a press of "refresh", or a run by
+hand. Each run copies the snapshot. A timed run that stands for missed
+dues copies once. The 1.x view polled its feed every 5 seconds; under
+spec v2 the view fetches nothing, so the timed run takes the poll's place
+at the spec's floor of one minute. Pressing Refresh runs the driver again
+and shows its answer on the status line; the drawn snapshot comes from the
+output the host pushes to the frame, and follows every re-push the view
+wrapper of tehas-factory#3305 gives. The live view frame waits on that
+wrapper.
+
+The view still calls a snapshot older than 30 seconds stale, as 1.x did.
+Timed runs land about a minute apart, so between them the view can show a
+reading as stale until the next run or a press.
 
 ## Where it came from
 

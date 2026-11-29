@@ -1,7 +1,7 @@
 // bin/validate: hoststats passes, and each broken case fails with its own
 // message naming the file, the field and the fix. The grants hoststats asks
-// are view:host, feed:host and action:refresh, so the broken cases use other
-// names of the same kinds.
+// are view:host, feed:host, action:refresh and every:1m, so the broken cases
+// use other names of the same kinds.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -84,7 +84,7 @@ test("an unknown grant names the grants that are known", () => {
       asks(v).push("net:app");
     }),
   );
-  assert.deepEqual(p, [`tehas-plugin.json: asks[3]: unknown grant "net:app"; known: ${KNOWN_GRANTS}; ask only for a known grant`]);
+  assert.deepEqual(p, [`tehas-plugin.json: asks[4]: unknown grant "net:app"; known: ${KNOWN_GRANTS}; ask only for a known grant`]);
 });
 
 // Every grant the schema knows that no part of hoststats uses, with its reason.
@@ -101,7 +101,6 @@ const UNUSED: [string, string][] = [
   ["skill:other", "no path in skills is in that folder"],
   ["action:other", "no entry in actions has that id"],
   ["feed:mesh", 'the driver names no "/feed/<name>.json" for it'],
-  ["clock:daily@06:00", 'the driver handles no ctx.trigger "clock"'],
 ];
 
 for (const [grant, why] of UNUSED) {
@@ -112,7 +111,7 @@ for (const [grant, why] of UNUSED) {
           asks(v).push(grant);
         }),
       ),
-      [`tehas-plugin.json: asks[3]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`],
+      [`tehas-plugin.json: asks[4]: "${grant}" is declared but no part uses it (${why}); remove it from asks, or add the part that uses it`],
     );
   });
 }
@@ -124,7 +123,20 @@ test("an unused grant: menu, with no view that opens as a page", () => {
     }),
   );
   assert.deepEqual(p, [
-    'tehas-plugin.json: asks[3]: "menu" is declared but no part uses it (a menu entry opens a view with open "page", and there is none); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[4]: "menu" is declared but no part uses it (a menu entry opens a view with open "page", and there is none); remove it from asks, or add the part that uses it',
+  ]);
+});
+
+test("every:1m is used while the driver handles the clock trigger, and unused when it does not", () => {
+  const ok = after((d) =>
+    json(d, "tehas-plugin.json", (v) => {
+      assert.deepEqual(asks(v).slice(-1), ["every:1m"]);
+    }),
+  );
+  assert.deepEqual(ok, []);
+  const p = after((d) => edit(d, "dist/driver/host.js", (s) => s.replaceAll('"clock"', '"tick"')));
+  assert.deepEqual(p, [
+    'tehas-plugin.json: asks[3]: "every:1m" is declared but no part uses it (the driver handles no ctx.trigger "clock"); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -173,7 +185,7 @@ test("an unused grant: a live input the driver never reads", () => {
     }),
   );
   assert.deepEqual(p, [
-    'tehas-plugin.json: asks[3]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[4]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -186,7 +198,7 @@ test("a feed grant does not cover a live path of the same name", () => {
   });
   assert.deepEqual(p, [
     'tehas-plugin.json: asks: the driver reads /live/status.json, which no grant covers; add "live:status" to asks',
-    'tehas-plugin.json: asks[3]: "feed:status" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[4]: "feed:status" is declared but no part uses it (the driver names no "/feed/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 
@@ -199,7 +211,7 @@ test("a live grant does not cover a feed path of the same name", () => {
   });
   assert.deepEqual(p, [
     'tehas-plugin.json: asks: the driver reads /feed/status.json, which no grant covers; add "feed:status" to asks',
-    'tehas-plugin.json: asks[3]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
+    'tehas-plugin.json: asks[4]: "live:status" is declared but no part uses it (the driver names no "/live/<name>.json" for it); remove it from asks, or add the part that uses it',
   ]);
 });
 

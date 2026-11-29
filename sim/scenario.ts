@@ -1,15 +1,19 @@
 // A scenario: stub data in sim/scenarios/<name>.json, played through the real
-// driver on the stub: a run by hand and a press of "refresh". Its result is
-// the stub host's plan: the output files it pushes and the answer to the
-// press. The plugin has no clock, no random and no viewer, so a scenario is
-// only its feed snapshot and whether the plugin is up.
+// driver on the stub: a timed run of every:1m and a press of "refresh". Its
+// result is the stub host's plan: the output files it pushes and the answer
+// to the press. The plugin reads no clock, no random and no viewer, and the
+// timed run's schedule is fixed test data, so a scenario is only its feed
+// snapshot and whether the plugin is up.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { FEED, REFRESH } from "#dist/driver/host.js";
+import { CLOCK, type Clock, FEED, REFRESH } from "#dist/driver/host.js";
 import type { Plan } from "./gate.ts";
 import { root } from "./root.ts";
 import { stand } from "./stub/state.ts";
+
+/** The timed run's schedule, as core would give it: one due, in the year 2000. */
+const TEST_CLOCK: Clock = { word: "every:1m", due: "2000-01-01T00:01:00Z", local: "2000-01-01T00:01", zone: "UTC", missed: 1 };
 
 export interface Scenario {
   what: string;
@@ -43,7 +47,7 @@ export async function play(scenario: Scenario): Promise<Plan> {
   // bin/sim runs each play in a fresh process, so a rebuild is picked up.
   const url = `${pathToFileURL(path.join(root, "dist", "driver", "main.js")).href}?play=${Date.now()}`;
   const { run } = (await import(url)) as typeof import("#dist/driver/main.js");
-  run({ trigger: "once" });
+  run({ trigger: CLOCK, clock: TEST_CLOCK });
   const result: unknown = run({ trigger: "press", action: REFRESH });
   const files: Record<string, string> = {};
   for (const [p, bytes] of stand.files) if (p.startsWith("/out/")) files[p] = new TextDecoder().decode(bytes);

@@ -106,6 +106,15 @@ test("the run says what it copied, once, on the log", () => {
   assert.equal(stand.logs[0], `refresh: copied ${FIXTURE.length} byte(s) to ${OUT}`);
 });
 
+test("a timed run copies once, however many dues it stands for, and logs as the clock's", () => {
+  putFeed(FIXTURE);
+  const clock = { word: "every:1m", due: "2000-01-01T00:03:00Z", local: "2000-01-01T00:03", zone: "UTC", missed: 3 };
+  const answer = run({ trigger: "clock", clock });
+  assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
+  assert.deepEqual([...(outBytes() ?? [])], [...FIXTURE]);
+  assert.deepEqual(stand.logs, [`clock: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
+});
+
 test("the answer is one shape: ok with a byte count, failed with a why", () => {
   putFeed(new TextEncoder().encode('{"host":{}}'));
   const good = run({ trigger: "once" }) as Extract<Answer, { state: "ok" }>;
