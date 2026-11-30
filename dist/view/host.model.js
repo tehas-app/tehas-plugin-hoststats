@@ -1,4 +1,4 @@
-export const STALE_AFTER = 30; // six missed publishes: the numbers are not the host's now
+export const STALE_AFTER = 90; // past the gap between every:1m runs (60 to 81 s): a run was missed
 export const ROWS = 15; // the snapshot holds the busiest fifteen processes only
 export const UNITS = 30; // one factory has far fewer units; this bounds what a page draws
 /** The last run's copy of the snapshot, which the host pushes as output. */

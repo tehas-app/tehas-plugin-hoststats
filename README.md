@@ -3,7 +3,7 @@
 A [tehas](https://github.com/tehas-app/tehas) plugin: the machine the
 factory runs on, as a view. It draws the readings (CPUs, load, CPU and
 memory), the busiest processes and the factory's units, and calls a
-snapshot older than 30 seconds stale. It is the Host panel of tehas 1.x,
+snapshot older than 90 seconds stale. It is the Host panel of tehas 1.x,
 which tehas 2.0 takes out of core, as a plugin. `tehas top` stays in core.
 
 Under plugin spec v2 (revision 11) the plugin has no container and no
@@ -38,9 +38,9 @@ output the host pushes to the frame, and follows every re-push the view
 wrapper of tehas-factory#3305 gives. The live view frame waits on that
 wrapper.
 
-The view still calls a snapshot older than 30 seconds stale, as 1.x did.
-Timed runs land about a minute apart, so between them the view can show a
-reading as stale until the next run or a press.
+The view calls a snapshot older than 90 seconds stale; 1.x said 30, for
+its 5-second poll. Timed runs land about 60 to 81 seconds apart, so a
+reading stays live between them and turns stale only when a run is missed.
 
 ## Where it came from
 

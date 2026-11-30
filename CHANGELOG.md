@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The view calls a snapshot stale after 90 seconds, not 30, so a panel
+  fed by the `every:1m` timed runs stays live between runs.
 - A timed run each minute: the manifest asks `every:1m`, and each timed
   run copies the snapshot as a press does. A run that stands for missed
   dues copies once. The simulator plays a timed run and a press.

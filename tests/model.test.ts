@@ -67,13 +67,16 @@ test("the units: name, installed, state and the next firing", () => {
   ]);
 });
 
-test("a snapshot older than 30 seconds is stale", () => {
-  assert.equal(STALE_AFTER, 30);
-  assert.equal(layout(host, AT + 30000).state, "live");
-  const v = layout(host, AT + 31000);
+// every:1m runs land about 60 to 81 s apart, so a reading stays live between them.
+test("a snapshot older than 90 seconds is stale", () => {
+  assert.equal(STALE_AFTER, 90);
+  assert.equal(layout(host, AT + 81000).state, "live");
+  assert.equal(layout(host, AT + 90000).state, "live");
+  const v = layout(host, AT + 91000);
   assert.equal(v.state, "stale");
   assert.equal(v.label, "Host: 8 cpus, no recent reading of /proc.");
-  assert.equal(agoText(v.ageSeconds), "just now");
+  assert.equal(agoText(v.ageSeconds), "2 min ago");
+  assert.equal(agoText(layout(host, AT + 31000).ageSeconds), "just now");
   assert.equal(agoText(layout(host, AT + 600000).ageSeconds), "10 min ago");
   assert.equal(lastReading(layout(host, AT)), "");
   assert.equal(lastReading(layout(host, AT + 3600000)), "last reading 60 min ago");

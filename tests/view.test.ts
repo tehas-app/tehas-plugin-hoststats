@@ -98,9 +98,10 @@ test("the #host subtree equals the one the 1.x view drew of the same snapshot, f
   assert.equal(await solidHtml(when), await oneXHtml(when));
 });
 
-// The stale half: the STALE tag, its data-state, and the age line. A minute
-// and a half past the 30-second mark, far from the "1 min" text boundary, so
-// the two renderers' milliseconds of drift cannot straddle a unit change.
+// The stale half: the STALE tag, its data-state, and the age line. Five
+// seconds past the 90-second mark (the 1.x view's is 30) and past the
+// "2 min" text boundary, so the two renderers' milliseconds of drift cannot
+// straddle a state or a unit change.
 test("the #host subtree equals the 1.x view's when the snapshot is stale, STALE and age line included", async () => {
   const when = AT + 95_000;
   const html = await solidHtml(when);
