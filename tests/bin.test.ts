@@ -100,18 +100,23 @@ test("bin/build refuses a computed import, require, eval, Function and globalThi
   }
 });
 
-test("the architecture test refuses the same forms in src/, and global state", () => {
-  const dir = copyTree();
-  try {
-    fs.writeFileSync(path.join(dir, "src/driver/sneaky.ts"), `${SNEAKY}export let f = 1;\n`);
-    gitInit(dir);
-    const r = spawnSync("python3", ["-I", "scripts/architecture.py"], { cwd: dir, encoding: "utf8" });
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    for (const id of ["computed-import", "no-eval", "driver-global-lookup", "global-state"]) {
-      assert.match(r.stdout + r.stderr, new RegExp(`${id} \\(R\\d+\\): \\d+ places, 0 allowed`), id);
+test("bin/build names a crate with no rust-toolchain.toml, or no target in it, and exits 78", () => {
+  for (const [file, want] of [
+    [null, "has no rust-toolchain.toml; pin its channel and targets there"],
+    ['[toolchain]\nchannel = "1.100.0"\n', "names no target; write targets"],
+  ] as const) {
+    const dir = copyTree();
+    try {
+      linkTools(dir);
+      fs.mkdirSync(path.join(dir, "src/wasm/nt/src"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "src/wasm/nt/Cargo.toml"), '[package]\nname = "nt"\nversion = "0.1.0"\n');
+      if (file) fs.writeFileSync(path.join(dir, "src/wasm/nt/rust-toolchain.toml"), file);
+      const r = spawnSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 78, r.stdout + r.stderr);
+      assert.ok(r.stderr.includes(want), r.stderr);
+    } finally {
+      remove(dir);
     }
-  } finally {
-    remove(dir);
   }
 });
 
@@ -124,6 +129,91 @@ test("bin/build checks a driver module in a subfolder too", () => {
     const r = spawnSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, encoding: "utf8" });
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.ok(r.stderr.includes("dist/driver/util/bad.js:1: eval"), r.stderr);
+  } finally {
+    remove(dir);
+  }
+});
+
+test("bin/build checks every part of dist/ but vendor/ and wasm/: a shim, a run.module entry", () => {
+  const dir = copyTree();
+  try {
+    linkTools(dir);
+    const put = (f: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), text);
+    };
+    put("dist/shim/fs.js", 'import fs from "node:fs";\nexport const read = fs.readFileSync;\n');
+    put("dist/child/scan.js", 'import { read } from "../shim/fs.js";\nexport const main = () => eval("read");\n');
+    put("dist/child/up.js", 'import { x } from "../view/host.js";\nexport const y = x;\n');
+    put("dist/child/old.mjs", "export const z = 1;\n");
+    put("dist/child/package.json", '{"type":"commonjs"}\n');
+    put("dist/child/long.js", `export const s = "${"a".repeat(1001)}";\n`);
+    put("dist/vendor/lib/upstream.js", 'export const f = new Function("return 1");\n');
+    put("dist/child/vendored.js", 'import { f } from "../vendor/lib/upstream.js";\nexport const g = f;\n');
+    const r = spawnSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    for (const want of [
+      "dist/shim/fs.js: imports node:fs",
+      "dist/child/scan.js:2: eval",
+      "dist/child/up.js: imports ../view/host.js",
+      "dist/child/old.mjs: not a file this part may hold",
+      "dist/child/package.json: not a file this part may hold",
+      "dist/child/long.js:1: a line over 1,000 characters",
+    ])
+      assert.ok(r.stderr.includes(want), `${want}\n${r.stderr}`);
+    assert.ok(!r.stderr.includes("dist/child/scan.js: imports"), "an import inside dist/ is allowed");
+    assert.ok(!r.stderr.includes("dist/child/vendored.js"), "a run part may import its verified dist/vendor/ library");
+    assert.ok(!r.stderr.includes("dist/vendor/lib/"), "verified vendor bytes are not read as own code");
+  } finally {
+    remove(dir);
+  }
+});
+
+test("bin/build reads imports from the syntax tree and refuses what hides around the parts", () => {
+  const dir = copyTree();
+  try {
+    linkTools(dir);
+    const put = (f: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), text);
+    };
+    const outside = fs.mkdtempSync(path.join(path.dirname(dir), "outside-"));
+    fs.writeFileSync(path.join(outside, "x.js"), 'import fs from "node:fs";\n');
+    put("dist/loose.js", 'import fs from "node:fs";\n');
+    fs.symlinkSync(outside, path.join(dir, "dist/linked"));
+    put("dist/tools/a.js", 'const a = 1; import fs from "node:fs";\nexport { a, fs };\n');
+    put("dist/tools/b.js", '/* c */ import p from "node:path";\nexport { p };\n');
+    put("dist/tools/c.js", 'export const c = () => import ("node:fs");\n');
+    put("dist/tools/d.js", 'import { x } from "./%2e%2e/%2e%2e/view/host.js";\nexport { x };\n');
+    put("dist/tools/e.js.map", "{}\n");
+    const r = spawnSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, encoding: "utf8" });
+    fs.rmSync(outside, { recursive: true, force: true });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    for (const want of [
+      "dist/loose.js: a file at the top of dist/",
+      "dist/linked: a link",
+      "dist/tools/a.js: imports node:fs",
+      "dist/tools/b.js: imports node:path",
+      "dist/tools/c.js: imports node:fs",
+      "dist/tools/d.js: imports ./%2e%2e/%2e%2e/view/host.js",
+      "dist/tools/e.js.map: not a file this part may hold",
+    ])
+      assert.ok(r.stderr.includes(want), `${want}\n${r.stderr}`);
+  } finally {
+    remove(dir);
+  }
+});
+
+test("the architecture test refuses the same forms in src/, and global state", () => {
+  const dir = copyTree();
+  try {
+    fs.writeFileSync(path.join(dir, "src/driver/sneaky.ts"), `${SNEAKY}export let f = 1;\n`);
+    gitInit(dir);
+    const r = spawnSync("python3", ["-I", "scripts/architecture.py"], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    for (const id of ["computed-import", "no-eval", "driver-global-lookup", "global-state"]) {
+      assert.match(r.stdout + r.stderr, new RegExp(`${id} \\(R\\d+\\): \\d+ places, 0 allowed`), id);
+    }
   } finally {
     remove(dir);
   }

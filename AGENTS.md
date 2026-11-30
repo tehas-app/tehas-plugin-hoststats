@@ -7,15 +7,12 @@ https://github.com/tehas-app/tehas-standard/tree/main/v3 (`plugins.md`,
 (v3 `plugins.md` §13), then `v3`.
 
 <!-- opening -->
-This repository is a sample: the example plugin, and the template
-repository new tehas plugins start from. Its parts are demonstrations, and its data is
-random Interlingua test data. Nothing in it is a real feature to extend or
-ship. Keep it minimal and clear, and keep the demonstrations working. Do
-not add features.
+This repository is the tehas plugin `hoststats`. It started from the example plugin (tehas-app/tehas-plugin-example); its parts are this plugin's own now.
 <!-- /opening -->
 
-The plugin follows plugin spec v2, revision 8 (the operator). `README.md` has the map
-and the commands; `skills/make-a-plugin/SKILL.md` has the whole path.
+The plugin follows plugin spec v2, revision 11 (the operator). `README.md` has the map
+and the commands; the template's `skills/make-a-plugin/SKILL.md`
+(tehas-app/tehas-plugin-example) has the whole path.
 
 ## What a plugin is
 
@@ -39,7 +36,10 @@ manifest entry, its grant and its tests.
 - **R12, typed sources.** TypeScript 7 in `src/`, strict, checked against
   `tehas.d.ts`; the module's Rust under clippy. No escape hatches.
   `dist/` is readable: not minified, no `eval`, no `new Function`, no
-  source maps, no line over 1,000 characters.
+  source maps, no line over 1,000 characters, in every part but the
+  verified `dist/vendor/`. Nothing is bundled; the spec's one allowance is
+  floorplan's builder aliasing `node:*` to its shim (floating spec part 5,
+  the floorplan block).
 - **R13, pure models.** The view models and the driver's core read no DOM,
   network, clock or storage; every host call is made in `main.ts`, the one
   shell module `run(ctx)` drives.
@@ -152,35 +152,3 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
 - **ISO dates at the seam.** `at: now.toISOString()`, never a local string.
 - **Tests at the interface.** Test `run(ctx)` and what it writes, on the
   stub, not a private helper.
-
-<!-- part: wasm -->
-## Appendix: a WebAssembly route (example)
-
-Spec v2 parts 1.1 and 6.1. The score module is an optional part.
-
-- **Source.** `src/wasm/score/` is a Rust `cdylib` (`no_std`, no dependencies,
-  no `unsafe` code, scalars only) with the
-  toolchain and target pinned in `src/wasm/score/rust-toolchain.toml`
-  (rustc 1.100.0, `wasm32-wasip1`). `bin/build` builds it into
-  `dist/wasm/score.wasm`, keeping the name section, and the manifest lists
-  it under `wasm` with its source and recipe.
-- **The driver.** `main.ts` calls `wasm.load("score").score` and hands it to
-  the pure `src/driver/score.ts`, which passes the note's length and seed:
-  numbers go through as they are. Bytes would go in through a module's
-  `alloc` and memory as `(ptr, len)` (spec part 1.1), which needs `unsafe`
-  Rust; this example keeps to scalars. Each load is a fresh instance.
-- **A view** would put its module in `dist/view/wasm/<name>.wasm`, list it
-  as a view module, and get its bytes over the port in a `module` message,
-  never by fetch (rev 6, 6.1): it compiles them with `WebAssembly.compile`,
-  in a `blob:` module worker, never on the view's main thread (H9), under
-  the frame's own policy,
-  `connect-src 'none'` included; the CSP allows `'wasm-unsafe-eval'` and
-  nothing more.
-- **Caps and vetting.** 8 MiB a module, 32 MiB for `dist/wasm/`, 16 MiB for
-  `dist/view/wasm/`. Vetting refuses a stripped module, any import but a
-  null WASI preview 1 or `env.abort`, threads and shared memory; our own
-  plugins must also rebuild from source to the same bytes. `bin/validate`
-  checks the listing, the name section, the imports and the sizes.
-- **Without it.** `bin/new <name> --no-wasm` removes `src/wasm/score/`, `dist/wasm/`,
-  `score.ts`, its test and `rust` in `tehas.toml`.
-<!-- /part: wasm -->

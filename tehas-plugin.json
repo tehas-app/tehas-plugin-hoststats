@@ -1,6 +1,6 @@
 {
   "plugin": 2,
-  "spec": "2.0.0-r8",
+  "spec": "2.0.0-r11",
   "name": "hoststats",
   "label": "Host",
   "runtime": "starlingmonkey",
@@ -8,7 +8,8 @@
   "asks": [
     "view:host",
     "feed:host",
-    "action:refresh"
+    "action:refresh",
+    "every:1m"
   ],
   "driver": "dist/driver/main.js",
   "actions": {

@@ -6,7 +6,7 @@ memory), the busiest processes and the factory's units, and calls a
 snapshot older than 30 seconds stale. It is the Host panel of tehas 1.x,
 which tehas 2.0 takes out of core, as a plugin. `tehas top` stays in core.
 
-Under plugin spec v2 (revision 8) the plugin has no container and no
+Under plugin spec v2 (revision 11) the plugin has no container and no
 network of its own. tehas writes the host snapshot at `/feed/host.json`
 (the `feed:host` input, the mount of tehas-factory#3372); a run reads it
 and copies the bytes, unchanged, to `/out/host.json`. The view runs in the
@@ -20,6 +20,7 @@ host pushes over its port, and asks for a fresh reading with one press.
 | `view:host` | The one view, a dock panel |
 | `feed:host` | The read of `/feed/host.json`, the host snapshot tehas samples |
 | `action:refresh` | The view's press: one run that copies the snapshot now |
+| `every:1m` | A timed run each minute, the shortest period a plugin with no model grant may ask |
 
 Writing `/out` needs no grant, so the run's copy asks for nothing beyond
 what is above. There is no `keep`: the plugin keeps no state, and its 1.x
@@ -27,15 +28,19 @@ refresh never wrote `/state`.
 
 ## When it runs
 
-A press of "refresh", or a run by hand. The 1.x view polled its feed every
-5 seconds; under spec v2 the view fetches nothing, so the 1.x poll has no
-port-side equivalent. Pressing Refresh runs the driver again and shows
-its answer on the status line; the drawn snapshot comes from the output the
-host pushes to the frame, and follows every re-push the view wrapper of
-tehas-factory#3305 gives. The timed run
-(`every:1m`, matching the 5-second sampling closely enough for a stale
-marker) waits on the `every:` and `clock:` triggers of tehas-factory#3309,
-and the live view frame waits on the view wrapper of tehas-factory#3305.
+A timed run each minute (`every:1m`), a press of "refresh", or a run by
+hand. Each run copies the snapshot. A timed run that stands for missed
+dues copies once. The 1.x view polled its feed every 5 seconds; under
+spec v2 the view fetches nothing, so the timed run takes the poll's place
+at the spec's floor of one minute. Pressing Refresh runs the driver again
+and shows its answer on the status line; the drawn snapshot comes from the
+output the host pushes to the frame, and follows every re-push the view
+wrapper of tehas-factory#3305 gives. The live view frame waits on that
+wrapper.
+
+The view still calls a snapshot older than 30 seconds stale, as 1.x did.
+Timed runs land about a minute apart, so between them the view can show a
+reading as stale until the next run or a press.
 
 ## Where it came from
 
@@ -59,7 +64,7 @@ view, and requires the panels to be equal.
 
 ```
 tehas.toml             the standard and the toolchains
-tehas-plugin.json      the manifest (spec 2.0.0-r8)
+tehas-plugin.json      the manifest (spec 2.0.0-r11)
 src/driver/            the run: read /feed/host.json, write it to /out
 src/view/              the Solid view: model, render, entry
 sim/                   the stub and the scenarios, development only

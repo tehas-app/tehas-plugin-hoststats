@@ -10,6 +10,8 @@ export const FEED = "/feed/host.json";
 export const OUT = "/out/host.json";
 /** The manifest's one action, the press that asks for the snapshot now. */
 export const REFRESH = "refresh";
+/** The trigger of the timed run, every:1m. */
+export const CLOCK = "clock";
 export const ok = (bytes) => ({ state: "ok", bytes });
 export const failed = (why) => ({ state: "failed", why });
 /** The press of a named action that is not this driver's, as its reason; null when the press is the refresh. */
@@ -18,3 +20,5 @@ export function unknownPress(ctx) {
         return null;
     return ctx.action === REFRESH ? null : `no action ${String(ctx.action)}`;
 }
+/** What the log calls the run: the timed run, or refresh for a press or a run by hand. */
+export const source = (ctx) => (ctx.trigger === CLOCK ? CLOCK : REFRESH);

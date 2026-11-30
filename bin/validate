@@ -4,7 +4,7 @@
 #
 #   build         bin/build: dist/ from src/, type checked, readable, no eval;
 #                 dist/ as it was must equal that fresh build
-#   types         cargo clippy -D warnings on src/wasm/score/, when it is there (tsc
+#   types         cargo clippy -D warnings on each crate in src/wasm/ (tsc
 #                 ran in build)
 #   checks        the manifest against schema/manifest.schema.json, every
 #                 part's file, the skills, grants declared against grants
@@ -80,9 +80,11 @@ if [ "$before" != "$(digest)" ]; then
   echo "not ready: build: dist/ was not what src/ builds to; bin/build has now rebuilt it, so check the change and keep it"
   exit 1
 fi
-if [ -d src/wasm/score ]; then
-  step types first bash -c 'cd src/wasm/score && CARGO_TARGET_DIR=../../../build/wasm cargo clippy -q --locked --release --target wasm32-wasip1 -- -D warnings'
-fi
+for crate in src/wasm/*/; do
+  [ -f "$crate/Cargo.toml" ] || continue
+  target=$(sed -n 's/^targets = \["\([^"]*\)".*$/\1/p' "$crate/rust-toolchain.toml")
+  step types first bash -c "cd '$crate' && CARGO_TARGET_DIR=../../../build/wasm cargo clippy -q --locked --offline --release --target '$target' -- -D warnings"
+done
 step checks first_problem bash -c 'npx --no-install tsc -p tsconfig.tests.json && node build/js/scripts/validate.js .'
 command -v shellcheck >/dev/null 2>&1 || { echo "not ready: lint: shellcheck is not installed; install it"; exit 1; }
 step lint first bash -c 'npx --no-install biome check . && shellcheck -x bin/*'

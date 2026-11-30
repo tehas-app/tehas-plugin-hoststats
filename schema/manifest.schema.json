@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tehas-app/tehas-plugin-example/schema/manifest.schema.json",
   "title": "tehas-plugin.json",
-  "description": "A plugin's manifest, tehas-plugin.json, under plugin spec v2, revision 8, part 2.2, as this example reads it. Every object is closed. TODO(#3297, #3301): replace with the schema tehas ships in api/.",
+  "description": "A plugin's manifest, tehas-plugin.json, under plugin spec v2, revision 11, part 2.2, as this example reads it. Every object is closed. TODO(#3297, #3301): replace with the schema tehas ships in api/.",
   "type": "object",
   "required": [
     "plugin",
@@ -52,7 +52,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^(view|menu|product|history|keep|record|model|model:images|model:[0-9]{1,9}|every:[0-9]{1,4}[mh]|clock:(daily|mon-fri)@[0-2][0-9]:[0-5][0-9](,[0-2][0-9]:[0-5][0-9])*|view:[a-z-]{1,16}|skill:[a-z-]{1,16}|action:[a-z-]{1,16}|viewer:login|feed:[a-z-]{1,16}|live:[a-z-]{1,16})$"
+        "pattern": "^(view|menu|product|history|keep|record|model|model:images|model:[1-9][0-9]{0,8}|every:[0-9a-z]{1,16}|clock:[0-9a-z@:,-]{1,256}|view:[a-z-]{1,16}|skill:[a-z-]{1,16}|action:[a-z-]{1,16}|viewer:login|issue:draft|issue:advisory|feed:[a-z-]{1,16}|live:[a-z-]{1,16})$"
       }
     },
     "driver": {
@@ -117,6 +117,27 @@
       "items": {
         "type": "string",
         "pattern": "^skills/[a-z-]{1,16}/SKILL\\.md$"
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "entry"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "pattern": "^hook:(before|after):[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+          },
+          "entry": {
+            "type": "string",
+            "pattern": "^dist/driver/[A-Za-z0-9_-]+\\.js$"
+          }
+        }
       }
     },
     "wasm": {
@@ -184,7 +205,7 @@
           },
           "upstream": {
             "type": "string",
-            "pattern": "^https://"
+            "pattern": "^(npm:(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?|git:github\\.com/[A-Za-z0-9](-?[A-Za-z0-9])*/(?!\\.\\.?@)[A-Za-z0-9_.-]+@[0-9a-f]{40})$"
           },
           "files": {
             "type": "object",

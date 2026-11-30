@@ -26,13 +26,16 @@ template's `docs/porting.md`; this is what it took here.
    recommended lint would drop declarations the 1.x design depends on. The 1.x fetch of
    `/_feed/host.json` is gone: under `connect-src 'none'` the view takes
    the snapshot from the host over its port and presses `refresh` for a
-   fresh one. The 5-second poll has no port-side equivalent and returns
-   as a timed run with `every:` (tehas-factory#3309).
+   fresh one. The 5-second poll has no port-side equivalent; the timed run
+   `every:1m` took its place once the spec gave `every:`.
 4. The manifest went to `"plugin": 2`, `"spec": "2.0.0-r8"`: no
    `build`, no container; `driver` and the view's `entry` point into
    `dist/`. The asks are the least the parts use: `view:host`,
    `feed:host`, `action:refresh`. `keep` and `menu` are not asked: the
    run writes no `/state`, and the view opens as a dock, not a page.
+   Later the manifest asked `every:1m` and moved to `"spec":
+   "2.0.0-r11"`, revision 11 having the same interface for an ordinary
+   plugin as revision 10, which gave `every:`.
 5. The `Dockerfile`, `.tehas/` and the `node:test` tests went. The tests
    live in `tests/` on the stub: the driver's byte-for-byte golden (the
    1.x fixture's hash), the model port of the 1.x `data.test.mjs`, and a
