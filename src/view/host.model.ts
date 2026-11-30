@@ -6,7 +6,7 @@
 // No DOM, no Solid, no network and no clock: the render passes the moment in.
 import type { Files, Read } from "./source.js";
 
-export const STALE_AFTER = 30; // six missed publishes: the numbers are not the host's now
+export const STALE_AFTER = 90; // past the gap between every:1m runs (60 to 81 s): a run was missed
 export const ROWS = 15; // the snapshot holds the busiest fifteen processes only
 export const UNITS = 30; // one factory has far fewer units; this bounds what a page draws
 
