@@ -6,9 +6,12 @@
 // generated tehas.d.ts, the fakes and `tehas plugin test`.
 //
 // It is not tehas's fake. It answers only the calls the driver makes, with
-// the shapes spec v2 parts 1.1 and 5 give them: fs.read(path) and
-// fs.write(path, bytes), which throw on a refusal, wasm.load(name) for a
-// module the manifest lists, and log(line). Nothing else exists here.
+// the types of tehas's generated types/tehas.d.ts (tests/types.test.ts
+// holds them together): fs.read(path) and fs.write(path, bytes), which
+// throw on a refusal, wasm.load(name) for a module the manifest lists, and
+// log.log(line). Nothing else exists here. A refusal is thrown as the host
+// throws it: an Error whose payload is the WIT's error, { tag, val }, with
+// a message that only says to look there.
 // /out is always writable; /state stands for the grant keep. A `feed:<name>`
 // or `live:<name>` input is read-only at /feed/<name>.json or
 // /live/<name>.json (floating spec part 5: tehas writes
@@ -17,10 +20,17 @@
 // stand.files before a run.
 import fs_ from "node:fs";
 import path from "node:path";
+import type { types } from "tehas";
 import { root } from "../root.ts";
 import { stand } from "./state.ts";
 
 const INPUT = /^\/(feed|live)\/([a-z-]{1,16})\.json$/;
+
+/** Throws the WIT's error as the host does: the case and text are the payload, not the message. */
+function fail(tag: types.Error["tag"], val: string): never {
+  const payload = { tag, val };
+  throw Object.assign(new Error(`${String(payload)} (see error.payload)`), { payload });
+}
 
 /** The grants the run has: stand.asks when a test sets them, else the manifest's. */
 function asks(): string[] {
@@ -35,13 +45,13 @@ export function manifestAsks(dir = root): string[] {
 
 /** Throws unless the run may touch `path`: /out always, /state with keep. Each refusal names why. */
 function refuse(path: string): void {
-  if (path.includes("..")) throw new Error(`not granted: ${path} has ..`);
+  if (path.includes("..")) fail("refused", `${path} has ..`);
   if (path.startsWith("/out/")) return;
   if (path.startsWith("/state/")) {
-    if (!asks().includes("keep")) throw new Error(`not granted: ${path} needs keep`);
+    if (!asks().includes("keep")) fail("not-granted", `${path} needs keep`);
     return;
   }
-  throw new Error(`not granted: ${path} is outside /out, /state and the inputs`);
+  fail("not-granted", `${path} is outside /out, /state and the inputs`);
 }
 
 export const fs = {
@@ -52,27 +62,29 @@ export const fs = {
       // read an input that was there: not granted, granted but with nothing
       // behind it (the operator has none), or the input.
       const grant = `${inputOf[1]}:${inputOf[2]}`;
-      if (!asks().includes(grant)) throw new Error(`not granted: ${path} needs ${grant}`);
+      if (!asks().includes(grant)) fail("not-granted", `${path} needs ${grant}`);
       const data = stand.files.get(path);
-      if (!data) throw new Error(`no input: ${path}; the stub has nothing behind ${grant} (set it in stand.files)`);
+      if (!data) fail("missing", `no input: ${path}; the stub has nothing behind ${grant} (set it in stand.files)`);
       return data;
     }
     refuse(path);
     const data = stand.files.get(path);
-    if (!data) throw new Error(`not found: ${path}`);
+    if (!data) fail("missing", `not found: ${path}`);
     return data;
   },
   write(path: string, data: Uint8Array): void {
-    if (INPUT.test(path)) throw new Error(`not granted: ${path} is an input, read-only`);
+    if (INPUT.test(path)) fail("refused", `${path} is an input, read-only`);
     refuse(path);
-    if (stand.refuseWrites) throw new Error(stand.refuseWrites);
+    if (stand.refuseWrites) fail("refused", stand.refuseWrites);
     stand.files.set(path, data);
   },
 };
 
-export function log(line: string): void {
-  stand.logs.push(line);
-}
+export const log = {
+  log(line: string): void {
+    stand.logs.push(line);
+  },
+};
 
 type Call = (...args: number[]) => number;
 
@@ -81,7 +93,7 @@ export const wasm = {
   load(name: string): Readonly<Record<string, Call>> {
     const manifest = JSON.parse(fs_.readFileSync(path.join(root, "tehas-plugin.json"), "utf8")) as { wasm?: Record<string, { path: string }> };
     const entry = manifest.wasm?.[name];
-    if (!entry) throw new Error(`not granted: wasm ${name} is not in the manifest`);
+    if (!entry) fail("missing", `wasm ${name} is not in the manifest`);
     const instance = new WebAssembly.Instance(new WebAssembly.Module(fs_.readFileSync(path.join(root, entry.path))), {});
     const calls: Record<string, Call> = {};
     for (const [k, f] of Object.entries(instance.exports)) {

@@ -1,12 +1,12 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": ["es2023", "esnext.disposable", "dom", "dom.iterable"],
     "types": ["node"],
     "rootDir": ".",
     "outDir": "build/js",
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["tests/**/*.ts", "sim/**/*.ts", "scripts/**/*.ts", "src/tehas.d.ts"]
+  "include": ["tests/**/*.ts", "sim/**/*.ts", "scripts/**/*.ts", "types/tehas.d.ts"]
 }

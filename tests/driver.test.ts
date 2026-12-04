@@ -70,7 +70,7 @@ test("no feed is a failed answer with its reason, and no /out file", () => {
   const why = (answer as { why: string }).why;
   assert.match(why, /feed is unreadable/);
   // Granted by the manifest, with nothing behind it: the stub's named case.
-  assert.match(why, new RegExp(`no input: ${FEED}`));
+  assert.match(why, new RegExp(`missing: no input: ${FEED}`));
   assert.equal(outBytes(), undefined, "a failed run wrote /out anyway");
   assert.match(stand.logs.join("\n"), new RegExp(`${FEED} unreadable`));
 });
@@ -81,7 +81,7 @@ test("an ungranted read fails with the grant it needs, and writes no /out", () =
   const answer = run({ trigger: "press", action: REFRESH });
   assert.equal(answer.state, "failed");
   const why = (answer as { why: string }).why;
-  assert.match(why, new RegExp(`not granted: ${FEED} needs feed:host`));
+  assert.match(why, new RegExp(`not-granted: ${FEED} needs feed:host`));
   assert.equal(outBytes(), undefined, "an ungranted run wrote /out anyway");
 });
 
@@ -90,7 +90,23 @@ test("an unwritable /out is a failed answer with its reason, not a crash", () =>
   stand.refuseWrites = "test-error: quota";
   const answer = run({ trigger: "press", action: REFRESH });
   assert.equal(answer.state, "failed");
-  assert.match((answer as { why: string }).why, /output is unwritable: test-error: quota/);
+  assert.match((answer as { why: string }).why, /output is unwritable: refused: test-error: quota/);
+});
+
+// The host fails a call with the WIT's error as the payload of what it
+// throws, and its message says only to look there. The answer and the log
+// carry the payload's case and text.
+test("a host error's case and text reach the answer and the log", () => {
+  putFeed(FIXTURE);
+  stand.asks = [];
+  const answer = run({ trigger: "press", action: REFRESH });
+  assert.deepEqual(answer, { state: "failed", why: `the feed is unreadable: not-granted: ${FEED} needs feed:host` });
+  assert.deepEqual(stand.logs, [`refresh: ${FEED} unreadable: not-granted: ${FEED} needs feed:host`]);
+  stand.reset();
+  putFeed(FIXTURE);
+  stand.refuseWrites = "test-error: quota";
+  assert.deepEqual(run({ trigger: "clock" }), { state: "failed", why: "the output is unwritable: refused: test-error: quota" });
+  assert.deepEqual(stand.logs, [`clock: ${OUT} unwritable: refused: test-error: quota`]);
 });
 
 test("the press of another action is refused by name, as a throw", () => {

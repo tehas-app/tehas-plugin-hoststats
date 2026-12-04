@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The driver and the tests type against tehas's generated `tehas.d.ts`,
+  vendored unchanged in `types/`, in place of the hand-written stand-in.
+  The driver logs through `log.log`, and a failed read or write answers
+  with the host error's case and text (`not-granted: ...`, `missing:
+  ...`), which the host passes as the payload of what it throws. The stub
+  refuses the same way and is held to the generated types.
+- The README says what tehas reads today: manifest version 2, with no
+  operator and no `tehas plugin check` yet.
 - Moves to tehas-standard v3: the pointer and the architecture checks
   are in `.tehas/`, the v3 architecture script is pinned by its sha256,
   CI runs the `architecture` and `oracle` jobs, the view has a prototype
