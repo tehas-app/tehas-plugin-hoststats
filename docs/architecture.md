@@ -78,6 +78,7 @@ that holds it there (counts from `.tehas/architecture.toml`).
 | The feed mount `/feed/host.json` | `src/driver/host.ts` | nowhere in `src/` | `feed-path`, 0 |
 | The output file `/out/host.json` | `src/driver/host.ts` | `src/view/host.model.ts` (departure D1) | `out-path`, 0 |
 | The action's name `refresh` | `src/driver/host.ts` | `src/view/host.model.ts` (D1); `tehas-plugin.json` declares it | `refresh-action`, 0 |
+| The refresh answer's shape (`ok` with `bytes`, `failed` with `why`) | `src/driver/host.ts` (`Answer`, `ok`, `failed`) | `src/view/host.model.ts` (`RefreshAnswer`, `isRefreshAnswer`, D1) | `tests/agreement.test.ts`: the two types are one type, and the view takes every answer the driver gives and nothing else |
 | The host snapshot's shape | `src/view/host.model.ts` (`parse`) | `tests/fixtures/host.json`, the sample | `untyped`, 0 |
 | The port's messages and nonces | `src/view/source.ts` | the simulator's stub host (`sim/gate.ts`) | `kit-own-fetch`, 0 |
 | Host calls | `src/driver/main.ts` | nowhere | `model-pure`, 0; `driver-imports`, 0 |
@@ -98,7 +99,7 @@ Each departure from a v3 rule, with its reason and what ends it.
 
 | | Rule | Departure | Reason | Ends when |
 | --- | --- | --- | --- | --- |
-| D1 | R1 | `/out/host.json` and `refresh` are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard v3 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
+| D1 | R1 | `/out/host.json`, `refresh` and the refresh answer's shape are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other, and `tests/agreement.test.ts` fails when the two disagree on any of the three (a mutant of either side is caught) | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard v3 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
 | D2 | R11 | the view defines its own element (`src/view/element.ts`) instead of the kit's `island()`, talks on its own port module (`src/view/source.ts`) instead of the kit's `feed.js` and `press.js`, and keeps its own tokens (`src/view/theme.css`) instead of `kit.css` and the `tehas-` properties; the prototype draws without the kit | tehas does not offer its kit to plugin views yet | tehas-factory#3305 ships the kit to plugin views |
 | D3 | R12, A1, A2 | `src/tehas.d.ts` is a hand-written stand-in for the host's generated `tehas.d.ts`, and the run's `Ctx` is declared in `src/driver/host.ts`; there is no `solid.d.ts` or `kit.d.ts` from the host, so the view types against `@solidjs/web` at the kit's version | tehas does not publish the generated types yet | tehas-factory#3297 |
 | D4 | R13 | the models' and the driver's tests run in Node on the stub (`bin/test`), not as `dist/test/` in the engine | `tehas plugin test` does not exist yet | tehas-factory#3297 |
@@ -130,7 +131,7 @@ Each band names its evidence.
 
 | Rule | Band | Evidence |
 | --- | --- | --- |
-| R1 | mostly | `feed-path`, `out-path`, `refresh-action` at 0; two owners listed as D1 |
+| R1 | mostly | `feed-path`, `out-path`, `refresh-action` at 0; the names and the answer's shape known twice, listed as D1 and held together by `tests/agreement.test.ts` |
 | R2 | met | no supplier; host calls only through `tehas`; `driver-network` 0 |
 | R3 | met | `src/driver/host.ts` pure, `src/driver/main.ts` the one shell; `model-pure` 0 |
 | R4 | mostly | the snapshot parsed once into `Reading` (`src/view/host.model.ts`); `untyped` 0; `Ctx` hand-declared (D3) |

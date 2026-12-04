@@ -84,9 +84,10 @@ answers.
 Each is written in full, with its reason, in `docs/architecture.md`
 section 8.
 
-- **D1, R1.** The output file `/out/host.json` and the action `refresh`
-  are written in the driver's core and the view's model, which are built
-  apart.
+- **D1, R1.** The output file `/out/host.json`, the action `refresh` and
+  the refresh answer's shape are written in the driver's core and the
+  view's model, which are built apart. `tests/agreement.test.ts` fails when
+  the two disagree.
 - **D2, R11.** The view's own element, port module and tokens, and a
   prototype without the kit, until tehas offers its kit to plugin views
   (tehas-factory#3305).
@@ -107,7 +108,7 @@ section 8.
 
 | Rule | Checked by |
 | --- | --- |
-| R1: the feed path, the output file and the action's name only in their owners | `scripts/architecture.py` (`feed-path`, `out-path`, `refresh-action`) |
+| R1: the feed path, the output file and the action's name only in their owners; the driver and the view agree on the names and the answer's shape (D1) | `scripts/architecture.py` (`feed-path`, `out-path`, `refresh-action`); `tests/agreement.test.ts` |
 | R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`.tehas/architecture.toml`); `bin/build` for `dist/` |
 | R5: public items per module | `scripts/architecture.py` (`public-items`, reported) |
 | R11: no `fetch` in the views, no raw HTML, Solid only in views, no copy of Solid or the kit, nothing vendored unlisted | `scripts/architecture.py` (`kit-*`, `vendor-unlisted`); `bin/build` (view imports) |
