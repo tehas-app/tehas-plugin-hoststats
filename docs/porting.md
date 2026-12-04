@@ -1,5 +1,7 @@
 # Porting this plugin
 
+How-to: the steps this port from 1.x took, for the next port to follow.
+
 This plugin is the 1.x Host panel ported to plugin spec v2 on the
 tehas-plugin-example template. The general path for any 1.x port is the
 template's `docs/porting.md`; this is what it took here.
