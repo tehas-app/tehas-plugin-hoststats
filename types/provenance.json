@@ -1,0 +1,10 @@
+{
+  "repo": "tehas-app/tehas-factory",
+  "branch": "v2.1",
+  "file": "api/tehas.d.ts",
+  "commit": "820395181b240040c05e9f7ac7fc86e314a17410",
+  "date": "2026-11-30T01:30:40Z",
+  "fetched": "2026-12-04",
+  "license": "CC0-1.0",
+  "sha256": "6188f50acf27137350b9c3b2a75fc4726956cac3312c4df5f4dbdba370c893cb"
+}

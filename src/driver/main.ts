@@ -12,7 +12,18 @@
 import { fs, log } from "tehas";
 import { type Answer, type Ctx, FEED, failed, OUT, ok, source, unknownPress } from "./host.js";
 
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/**
+ * Why a call failed. A host function throws the WIT's error as the payload
+ * of an Error whose message only says to look there (types/tehas.d.ts), so
+ * the payload's case and text are the reason; anything else gives its message.
+ */
+function reason(e: unknown): string {
+  const payload: unknown = e instanceof Error && "payload" in e ? e.payload : undefined;
+  if (typeof payload === "object" && payload !== null && "tag" in payload && "val" in payload) {
+    return `${String(payload.tag)}: ${String(payload.val)}`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
 
 /** Copies the snapshot to /out, and answers with the copy or its reason. `by` names the run on the log. */
 function copy(by: string): Answer {
@@ -21,17 +32,17 @@ function copy(by: string): Answer {
     bytes = fs.read(FEED);
   } catch (e) {
     const why = reason(e);
-    log(`${by}: ${FEED} unreadable: ${why}`);
+    log.log(`${by}: ${FEED} unreadable: ${why}`);
     return failed(`the feed is unreadable: ${why}`);
   }
   try {
     fs.write(OUT, bytes);
   } catch (e) {
     const why = reason(e);
-    log(`${by}: ${OUT} unwritable: ${why}`);
+    log.log(`${by}: ${OUT} unwritable: ${why}`);
     return failed(`the output is unwritable: ${why}`);
   }
-  log(`${by}: copied ${bytes.length} byte(s) to ${OUT}`);
+  log.log(`${by}: copied ${bytes.length} byte(s) to ${OUT}`);
   return ok(bytes.length);
 }
 
