@@ -5,7 +5,8 @@
 # other tools changes this script and nothing else.
 #
 # It runs on the author's machine or in CI, never in the plugin or the
-# operator. tehas deploys the committed dist/ and builds nothing.
+# operator. tehas runs the release package bin/pack makes from dist/ and
+# builds nothing.
 #
 # The tools are pinned in package.json and package-lock.json: TypeScript 7's
 # tsc checks the types and writes the JavaScript, and Solid 2's compiler
@@ -50,10 +51,16 @@ for crate in src/wasm/*/; do
     echo "build: $crate needs rustc ${pinned:-<channel in rust-toolchain.toml>} with the ${target:-<targets in rust-toolchain.toml>} target (have: ${have:-none}); install it with rustup, or remove the module" >&2
     exit 78
   fi
-  # The paths of this checkout stay out of the module, so a rebuild anywhere
-  # gives the same bytes. --offline: vendored crates only (vetting has no network).
-  (cd "$crate" && RUSTFLAGS="--remap-path-prefix=$PWD=src/wasm/$name" CARGO_TARGET_DIR=../../../build/wasm \
-    cargo build -q --locked --offline --release --target "$target")
+  # The paths of this machine stay out of the module, so a rebuild anywhere
+  # gives the same bytes and no home folder ships: this checkout, cargo's
+  # home, and the toolchain's own sources (rust-src, when installed), which
+  # take the /rustc/<commit> paths a toolchain without rust-src builds with.
+  # --offline: vendored crates only (vetting has no network).
+  sysroot=$(cd "$crate" && rustc --print sysroot)
+  commit=$(cd "$crate" && rustc -vV | sed -n 's/^commit-hash: //p')
+  cargo_home=${CARGO_HOME:-$HOME/.cargo}
+  (cd "$crate" && RUSTFLAGS="--remap-path-prefix=$PWD=src/wasm/$name --remap-path-prefix=$sysroot/lib/rustlib/src/rust=/rustc/$commit --remap-path-prefix=$cargo_home=/cargo" \
+    CARGO_TARGET_DIR=../../../build/wasm cargo build -q --locked --offline --release --target "$target")
   mkdir -p dist/wasm
   cp "build/wasm/$target/release/${name//-/_}.wasm" "dist/wasm/$name.wasm"
   echo "build: dist/wasm/$name.wasm made from $crate"

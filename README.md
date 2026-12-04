@@ -71,13 +71,14 @@ types/                 tehas's generated types for the host API, vendored unchan
 sim/                   the stub and the scenarios, development only
 prototype/             the view with sample data, and its oracle
 tests/                 the tests, run by bin/test
+dist/                  built by bin/build; never committed, shipped in the release package
 schema/ scripts/ bin/  from tehas-plugin-example, the template
 ```
 
 ## The gate
 
 ```
-bin/validate   # build, checks, lint, tests, architecture, simulator
+bin/validate   # build, dist untracked, checks, release package, lint, tests, architecture, simulator
 (cd prototype/oracle && npm ci && npm run test:both)   # the oracle
 ```
 
@@ -105,7 +106,20 @@ fakes and `tehas plugin test`, the stub in `sim/stub/` stands in for them,
 typed by the same file. Going live waits on the operator (#3298, #3300),
 vetting and the signed list (#3301, #3302), the feed mount (#3372), and
 the view wrapper (#3305, #3343); the plugin then floats, live from this
-repository at its vetted commit, with no tehas release needed.
+repository's vetted release package, with no tehas release needed.
+
+## Releases
+
+On main, `release.yml` runs `bin/tag` after `check` passes and pushes the
+tag. It then builds `dist/` once from the tagged commit, packs the release
+package `hoststats-<version>.plugin.tgz` with `bin/pack`, attests its
+provenance, and attaches it to the tag's release (tehas-standard v3,
+plugin standard §3a). The package holds `tehas-plugin.json`, `dist/`, the
+skill files and `tehas-package.sha256`, the sha256 of each of them; the
+package digest is that index's sha256, and it is what a host approves and
+runs. `dist/` is never committed: `bin/validate` and `check` refuse a
+tracked `dist/`. `bin/pack <version>` packs one locally, and
+`bin/pack --check <file>` checks one.
 
 ## Licence
 

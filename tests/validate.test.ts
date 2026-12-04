@@ -4,6 +4,7 @@
 // use other names of the same kinds.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -588,14 +589,17 @@ test("bin/validate names a broken test as the first thing to fix", { skip: neste
   }
 });
 
-test("bin/validate refuses a dist/ that is not what src/ builds to, with no git involved", () => {
+test("bin/validate refuses a tracked dist/: it ships in the release package, never in git", { skip: nested }, () => {
   const dir = copyTree();
   try {
     linkTools(dir);
-    edit(dir, "src/driver/host.ts", (t) => t.replace(/^\/\/ .*/, "// A changed first line, so dist/ is stale."));
+    execFileSync("bash", [path.join(dir, "bin", "build")], { cwd: dir, stdio: "ignore" });
+    gitInit(dir);
+    execFileSync("git", ["add", "-f", "dist"], { cwd: dir });
+    execFileSync("git", ["commit", "-q", "-m", "dist/ by mistake"], { cwd: dir });
     const r = sh(dir, "bin/validate");
     assert.equal(r.status, 1, r.out + r.err);
-    assert.equal(lastLine(r.out), "not ready: build: dist/ was not what src/ builds to; bin/build has now rebuilt it, so check the change and keep it");
+    assert.equal(lastLine(r.out), "not ready: dist: dist/ is tracked; it ships in the release package, never in git, so run git rm -r --cached dist");
   } finally {
     remove(dir);
   }

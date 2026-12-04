@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Removes everything the build and the tests make, so the tree is as a fresh
-# clone has it, less dist/: bin/build makes dist/ again, byte for byte.
+# clone has it: bin/build makes dist/ again, byte for byte.
 # Only the paths listed below go; any other file, ignored or not, stays.
 #
 # It runs on the author's machine, never in the plugin or the operator.

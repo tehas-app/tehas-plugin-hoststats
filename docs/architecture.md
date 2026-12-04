@@ -145,7 +145,7 @@ Each band names its evidence.
 | R11 | partial | Solid only from the host's map, `kit-*` and `vendor-unlisted` at 0; own element, port module and tokens (D2) |
 | R12 | mostly | `types` job: tsc 7.0.2 strict, and shellcheck on `bin/`; the strict family held on by `scripts/validate.ts`; `ts-strict`, `ts-escape`, `py-escape` at 0; the host's types are a stand-in (D3) |
 | R13 | mostly | the models pure and tested; not in the engine (D4) |
-| R14 | partial | `plugin` job builds and diffs `dist/`; `plugin-provider` 0; `tehas plugin check` and the host's schema missing (D5) |
+| R14 | partial | `plugin` job builds `dist/`, refuses it tracked and packs the release package; `plugin-provider` 0; `tehas plugin check` and the host's schema missing (D5) |
 | R15 | mostly | `prototype/index.html`, five scenarios in `prototype/oracle/scenarios.js`, the `oracle` job on the prototype and the built view; the prototype draws without the kit (D2) |
 
 Pass lines: **adopting** (every rule at `partial` or better, the
