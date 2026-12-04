@@ -324,15 +324,18 @@ test("a live path that is malformed, or built at run time, is refused with live'
 });
 
 test("a check whose glob matches no file, as when it is copied from another plugin", () => {
-  const p = after((d) => edit(d, "architecture.toml", (s) => s.replace('"src/driver/host.ts"', '"src/driver/gone.ts"')));
+  const p = after((d) => edit(d, ".tehas/architecture.toml", (s) => s.replace('"src/driver/host.ts"', '"src/driver/gone.ts"')));
   assert.deepEqual(p, [
-    'architecture.toml: check model-pure: the glob "src/driver/gone.ts" matches no file, so the check holds by checking nothing; name the files it should check, or remove the glob',
+    '.tehas/architecture.toml: check model-pure: the glob "src/driver/gone.ts" matches no file, so the check holds by checking nothing; name the files it should check, or remove the glob',
   ]);
 });
 
 test("a check's globs that cannot be read name why", () => {
   const p = after((d) => fs.rmSync(path.join(d, "scripts", "architecture.py")));
-  assert.ok(p.includes("architecture.toml: files: its globs could not be checked (scripts/architecture.py is missing); fix what it names"), p.join("\n"));
+  assert.ok(
+    p.includes(".tehas/architecture.toml: files: its globs could not be checked (scripts/architecture.py is missing); fix what it names"),
+    p.join("\n"),
+  );
 });
 
 test("a plugin other than the example that keeps the example's AGENTS.md opening", () => {
@@ -467,14 +470,25 @@ test("a view shown with no grant for it", () => {
   );
 });
 
-test("a bad tehas.toml", () => {
+test("a bad .tehas/tehas.toml", () => {
   assert.deepEqual(
-    after((d) => edit(d, "tehas.toml", (s) => s.replace('version = "v2"', 'version = "v9"').replace('typescript = "7.x"', 'typescript = "5.x"'))),
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v9"').replace('typescript = "7.x"', 'typescript = "5.x"'))),
     [
-      'tehas.toml: standard.version: is "v9"; write version = "v2" (v3 once it is approved)',
-      'tehas.toml: platform.typescript: is "5.x"; write typescript = "7.x"',
-      'tehas.toml: platform.typescript: is not declared; write typescript = "7.x" under [platform]',
+      '.tehas/tehas.toml: standard.version: is "v9"; write version = "v3" (a plugin of ours follows v3 or a minor of it)',
+      '.tehas/tehas.toml: platform.typescript: is "5.x"; write typescript = "7.x"',
+      '.tehas/tehas.toml: platform.typescript: is not declared; write typescript = "7.x" under [platform]',
     ],
+  );
+});
+
+test("a .tehas/tehas.toml that goes back to v2, and one at a minor of v3", () => {
+  assert.deepEqual(
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v2"'))),
+    ['.tehas/tehas.toml: standard.version: is "v2"; write version = "v3" (a plugin of ours follows v3 or a minor of it)'],
+  );
+  assert.deepEqual(
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v3.1"'))),
+    [],
   );
 });
 

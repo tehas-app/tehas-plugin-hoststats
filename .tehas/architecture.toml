@@ -56,42 +56,48 @@ files = ["src/**/*.ts", "src/**/*.tsx"]
 comment = "//"
 max = 0
 
-# Coding standard v3's checks for plugins (R11 to R14). scripts/architecture.py
-# names rules R1 to R10 only, so each is filed under the v2 rule it extends;
-# its `what` names the v3 rule.
+# Coding standard v3's checks for plugins (R11 to R14), each under its v3
+# rule. In a plugin the script reads src/ only for these rules; dist/ is the
+# host's to vet and the plugin job's to compare.
 
 [[check]]
 id = "ts-escape"
+rule = "R12"
+what = "v3 R12: no TypeScript escape hatch in src/ (@ts-ignore, @ts-nocheck, @ts-expect-error, any, {*})"
+pattern = '@ts-(ignore|nocheck|expect-error)|:\s*any\b|\bas\s+any\b|<any>|\{\*\}'
+files = ["src/**/*.ts", "src/**/*.tsx"]
+max = 0
+why = "v3 R12 names any and {*} as escape hatches, and in a plugin R12 reads src/ only; the TypeScript of tests/, sim/ and scripts/ keeps its count in tools-ts-escape"
+
+[[check]]
+id = "tools-ts-escape"
 rule = "R4"
-what = "v3 R12: no TypeScript escape hatch (@ts-ignore, @ts-nocheck, @ts-expect-error)"
+what = "no TypeScript escape hatch in the tooling outside src/ (tests, simulator, scripts): an escape hatch is an untyped seam"
 pattern = '@ts-(ignore|nocheck|expect-error)'
-files = ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "sim/**/*.ts", "scripts/**/*.ts"]
+files = ["tests/**/*.ts", "sim/**/*.ts", "scripts/**/*.ts"]
 max = 0
 
 [[check]]
 id = "sh-escape"
 rule = "R4"
-what = "v3 R12: no shellcheck disable in bin/"
+what = "no shellcheck disable in bin/ (the escape hatch v3 R12 counts for shell; kept under R4, since in a plugin the script reads R12's checks in src/ only, where there is no shell)"
 pattern = '#\s*shellcheck\s+disable'
 files = ["bin/*"]
 max = 0
 
 [[check]]
 id = "kit-own-fetch"
-rule = "R2"
-what = "v3 R11: no fetch in the views' entries, models and render files; data comes in through src/view/source.ts alone"
+rule = "R11"
+what = "v3 R11: no fetch in the views' files; data comes in on the host's port"
 pattern = '\bfetch\s*\('
 files = ["src/view/**/*.ts", "src/view/**/*.tsx"]
-allowed = [
-  # the views' one data source, until the kit's feed and the host's postMessage channel are given
-  "src/view/source.ts",
-]
 comment = "//"
 max = 0
+why = "src/view/source.ts is no longer allowed: it talks on the host's port and has no fetch, so every view file is counted"
 
 [[check]]
 id = "kit-raw-html"
-rule = "R2"
+rule = "R11"
 what = "v3 R11: no innerHTML, outerHTML, insertAdjacentHTML or document.write"
 pattern = '\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b'
 files = ["src/**/*.ts", "src/**/*.tsx", "src/**/*.html"]
@@ -100,15 +106,47 @@ max = 0
 
 [[check]]
 id = "kit-solid-import"
-rule = "R8"
+rule = "R11"
 what = "v3 R11: Solid is imported only by the view's files in src/view/"
 pattern = '''from\s*["'](solid-js|@solidjs/web)'''
 files = ["src/driver/**/*.ts", "src/view/*.model.ts", "src/view/source.ts"]
 max = 0
 
 [[check]]
+id = "kit-copy"
+rule = "R11"
+what = "v3 R11: no copy of Solid or the kit in src/: no import of a local solid*.js or kit file; the host maps solid-js and @solidjs/web to its kit"
+pattern = '''(from|import)\s*\(?\s*["'][^"']*/(solid[^/"']*\.js|kit(\.css|\.js|/[^"']*))["']|@import\s+(url\()?["']?[^"')]*kit\.css'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "vendor-unlisted"
+rule = "R11"
+what = "v3 R11: no import from a vendor folder; the plugin vendors nothing, and its manifest's vendor list is empty"
+pattern = '''(from|import)\s*\(?\s*["'][^"']*/vendor/'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "ts-strict"
+rule = "R12"
+what = "v3 R12: TypeScript strict is never switched off in src/; bin/build runs tsc strict with noEmitOnError, so a strict error stops the build and the types job"
+pattern = '''["']?(strict|noImplicitAny|strictNullChecks|noUncheckedIndexedAccess)["']?\s*:\s*false'''
+files = ["src/**"]
+max = 0
+
+[[check]]
+id = "py-escape"
+rule = "R12"
+what = "v3 R12: no Python escape hatch (# type: ignore, Any) in src/; the only Python here is the vendored architecture script"
+pattern = '''#\s*type:\s*ignore|\btyping\.Any\b|from\s+typing\s+import\s+[^\n]*\bAny\b'''
+files = ["src/**"]
+max = 0
+
+[[check]]
 id = "model-pure"
-rule = "R3"
+rule = "R13"
 what = "v3 R13: the models and the driver's core read no DOM, network, clock or storage and call no host function; main.ts is the one shell"
 pattern = '''\b(document|window|localStorage)\b|\bfetch\s*\(|Date\.now|new Date\(\)|from\s*["'](tehas|solid-js|@solidjs/web)["']|\b(fs|git|model|wasm)\.(read|write|list|stat|remove|load|chat|head|diff|show|log)\('''
 files = ["src/view/*.model.ts", "src/driver/host.ts"]
@@ -117,7 +155,7 @@ max = 0
 
 [[check]]
 id = "plugin-provider"
-rule = "R2"
+rule = "R14"
 what = "v3 R14: no model provider's host or key in src/; the model only through model.chat"
 pattern = '(api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
 files = ["src/**"]

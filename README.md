@@ -63,7 +63,7 @@ view, and requires the panels to be equal.
 ## Layout
 
 ```
-tehas.toml             the standard and the toolchains
+.tehas/                the standard, the toolchains, the pin, the architecture checks
 tehas-plugin.json      the manifest (spec 2.0.0-r11)
 src/driver/            the run: read /feed/host.json, write it to /out
 src/view/              the Solid view: model, render, entry

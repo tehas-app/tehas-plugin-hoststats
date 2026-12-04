@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # architecture.py --base reads the base's architecture.toml from git.
+          # architecture.py --base reads the base's .tehas/architecture.toml from git.
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -89,12 +89,9 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # The script must be the standard's, by the sha256 tehas-standard
-          # publishes at the commit this repository follows (it has no tags
-          # yet), not only by the copy of that file kept here.
-          STANDARD=66b757736f2e70a855185104915ae7d95e3b652f
-          curl -fsSL "https://raw.githubusercontent.com/tehas-app/tehas-standard/$STANDARD/tools/architecture.py.sha256" | diff - scripts/architecture.py.sha256
-          (cd scripts && sha256sum --check architecture.py.sha256)
+          # The script refuses to run when a file .tehas/tehas.toml pins
+          # (itself and its test included) differs from its sha256, so
+          # nothing is fetched.
           python3 -I scripts/architecture_test.py
           if [ -n "$BASE_REF" ]; then
             python3 -I scripts/architecture.py --base "origin/$BASE_REF"
