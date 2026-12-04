@@ -8,14 +8,14 @@
 #                 ran in build)
 #   checks        the manifest against schema/manifest.schema.json, every
 #                 part's file, the skills, grants declared against grants
-#                 used, tehas.toml, tsconfig strictness, exact pins with a
+#                 used, .tehas/tehas.toml, tsconfig strictness, exact pins with a
 #                 lockfile, TypeScript 7.x and actions pinned by sha
 #                 (scripts/validate.ts)
 #   lint          Biome (pinned) formats and lints the TypeScript, and
 #                 the bash in bin/ through shellcheck
 #   tests         bin/test
-#   architecture  scripts/architecture.py is the standard's canonical copy
-#                 (its sha256 in scripts/architecture.py.sha256), then runs
+#   architecture  scripts/architecture.py, which refuses to run when a file
+#                 .tehas/tehas.toml pins (itself included) is not at its sha256
 #   simulator     bin/sim --smoke: every scenario served once
 #   plugin check  tehas plugin check, once tehas has it (tehas-factory#3301)
 #
@@ -49,7 +49,7 @@ step() {
 }
 first() { grep -v '^\s*$' | head -n 1; }
 # The architecture test's first failing check (`<check> (R<n>): ...`), or
-# its first line when it fails otherwise (a bad architecture.toml).
+# its first line when it fails otherwise (a bad .tehas/architecture.toml).
 first_check() {
   local s
   s=$(cat)
@@ -89,7 +89,6 @@ step checks first_problem bash -c 'npx --no-install tsc -p tsconfig.tests.json &
 command -v shellcheck >/dev/null 2>&1 || { echo "not ready: lint: shellcheck is not installed; install it"; exit 1; }
 step lint first bash -c 'npx --no-install biome check . && shellcheck -x bin/*'
 step tests first_test bin/test
-step "architecture script" first bash -c 'cd scripts && sha256sum --check --quiet architecture.py.sha256 2>&1 || { echo "error: scripts/architecture.py is not tehas-standard'"'"'s canonical copy (tools/architecture.py)"; exit 1; }'
 step architecture first_check python3 -I scripts/architecture.py
 step simulator first_error bin/sim --smoke --no-build
 if command -v tehas >/dev/null 2>&1 && tehas plugin check --help >/dev/null 2>&1; then

@@ -1,5 +1,5 @@
 // The static half of bin/validate: the manifest against its schema, the
-// grants against what the parts use, tehas.toml, and the configuration.
+// grants against what the parts use, .tehas/tehas.toml, and the configuration.
 // Each problem names the file, the field and what to change.
 //
 //   node build/js/scripts/validate.js [root]
@@ -98,7 +98,7 @@ const CALLS: { call: RegExp; name: string; needs: (asks: string[]) => boolean; g
   { call: /\bmodel\.chat\(/, name: "model.chat", needs: (a) => a.some((x) => x.startsWith("model:") || x === "model"), grant: "model:<tokens>" },
 ];
 
-/** Lists [check id, glob] for each architecture.toml glob that matches no file under argv[1]. */
+/** Lists [check id, glob] for each .tehas/architecture.toml glob that matches no file under argv[1]. */
 const EMPTY_GLOBS = `
 import importlib.util, json, os, subprocess, sys, tomllib
 sys.dont_write_bytecode = True
@@ -123,9 +123,9 @@ except Exception:
             dirs[:] = [x for x in dirs if x not in {".git", "node_modules", "build"}]
         paths += [os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/") for f in files]
 try:
-    config = tomllib.load(open(os.path.join(root, "architecture.toml"), "rb"))
+    config = tomllib.load(open(os.path.join(root, ".tehas", "architecture.toml"), "rb"))
 except (OSError, tomllib.TOMLDecodeError) as e:
-    fail(f"architecture.toml: {e}")
+    fail(f".tehas/architecture.toml: {e}")
 out = []
 for kind in ("check", "report"):
     for c in config.get(kind, []):
@@ -426,7 +426,7 @@ export function check(root: string): Problem[] {
       add("tehas-plugin.json", "asks", `the driver calls ${c.name}, which no grant covers`, `add "${c.grant}" to asks`);
   }
 
-  // architecture.toml: every glob a check names matches a file, read with
+  // .tehas/architecture.toml: every glob a check names matches a file, read with
   // architecture.py's own matcher, so a check copied from another plugin
   // cannot hold by checking nothing.
   try {
@@ -436,14 +436,14 @@ export function check(root: string): Problem[] {
     ][];
     for (const [id, glob] of empty)
       add(
-        "architecture.toml",
+        ".tehas/architecture.toml",
         `check ${id}`,
         `the glob "${glob}" matches no file, so the check holds by checking nothing`,
         "name the files it should check, or remove the glob",
       );
   } catch (e) {
     const why = (e as { stderr?: string }).stderr?.trim().split("\n").pop() || String(e);
-    add("architecture.toml", "files", `its globs could not be checked (${why})`, "fix what it names");
+    add(".tehas/architecture.toml", "files", `its globs could not be checked (${why})`, "fix what it names");
   }
 
   // AGENTS.md's opening says what the repository is. A plugin other than the
@@ -464,30 +464,39 @@ export function check(root: string): Problem[] {
     if (manifest.name !== "example" && exists(f) && read(f).includes("<!-- example-only -->"))
       add(f, "example-only", "still holds the example's own text", "remove each <!-- example-only --> block, as bin/new does");
 
-  // tehas.toml, read with Python's TOML reader (architecture.py checks it too).
+  // .tehas/tehas.toml, read with Python's TOML reader (architecture.py checks it too).
   try {
     const toml = JSON.parse(
-      execFileSync("python3", ["-I", "-c", "import json,sys,tomllib;print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))", path.join(root, "tehas.toml")], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }),
+      execFileSync(
+        "python3",
+        ["-I", "-c", "import json,sys,tomllib;print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))", path.join(root, ".tehas", "tehas.toml")],
+        {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      ),
     ) as { [k: string]: { [k: string]: Json } };
     const st = toml.standard ?? {};
     if (st.url !== "https://github.com/tehas-app/tehas-standard")
-      add("tehas.toml", "standard.url", `is ${JSON.stringify(st.url)}`, 'write url = "https://github.com/tehas-app/tehas-standard"');
-    if (st.version !== "v2" && st.version !== "v3")
-      add("tehas.toml", "standard.version", `is ${JSON.stringify(st.version)}`, 'write version = "v2" (v3 once it is approved)');
+      add(".tehas/tehas.toml", "standard.url", `is ${JSON.stringify(st.url)}`, 'write url = "https://github.com/tehas-app/tehas-standard"');
+    if (typeof st.version !== "string" || !/^v3(\.[1-9][0-9]*)?$/.test(st.version))
+      add(".tehas/tehas.toml", "standard.version", `is ${JSON.stringify(st.version)}`, 'write version = "v3" (a plugin of ours follows v3 or a minor of it)');
     const allowed: Record<string, string> = { typescript: "7.x", rust: "1.x" };
     for (const [k, v] of Object.entries(toml.platform ?? {})) {
-      if (!(k in allowed)) add("tehas.toml", `platform.${k}`, "is not a known toolchain", `remove it; known are ${Object.keys(allowed).join(", ")}`);
-      else if (v !== allowed[k]) add("tehas.toml", `platform.${k}`, `is ${JSON.stringify(v)}`, `write ${k} = "${allowed[k]}"`);
+      if (!(k in allowed)) add(".tehas/tehas.toml", `platform.${k}`, "is not a known toolchain", `remove it; known are ${Object.keys(allowed).join(", ")}`);
+      else if (v !== allowed[k]) add(".tehas/tehas.toml", `platform.${k}`, `is ${JSON.stringify(v)}`, `write ${k} = "${allowed[k]}"`);
     }
     if (exists("src/wasm") && !toml.platform?.rust)
-      add("tehas.toml", "platform.rust", "is not declared, but src/wasm/ holds Rust", 'write rust = "1.x" under [platform]');
-    if (!exists("src/wasm") && toml.platform?.rust) add("tehas.toml", "platform.rust", "is declared, but nothing here is Rust", "remove the rust line");
-    if (toml.platform?.typescript !== "7.x") add("tehas.toml", "platform.typescript", "is not declared", 'write typescript = "7.x" under [platform]');
+      add(".tehas/tehas.toml", "platform.rust", "is not declared, but src/wasm/ holds Rust", 'write rust = "1.x" under [platform]');
+    if (!exists("src/wasm") && toml.platform?.rust) add(".tehas/tehas.toml", "platform.rust", "is declared, but nothing here is Rust", "remove the rust line");
+    if (toml.platform?.typescript !== "7.x") add(".tehas/tehas.toml", "platform.typescript", "is not declared", 'write typescript = "7.x" under [platform]');
   } catch (e) {
-    add("tehas.toml", "(file)", `cannot be read as TOML: ${(e as { stderr?: string }).stderr?.trim().split("\n").pop() ?? String(e)}`, "write valid TOML");
+    add(
+      ".tehas/tehas.toml",
+      "(file)",
+      `cannot be read as TOML: ${(e as { stderr?: string }).stderr?.trim().split("\n").pop() ?? String(e)}`,
+      "write valid TOML",
+    );
   }
 
   // tsconfig: strict in the base, and no config turns it off.

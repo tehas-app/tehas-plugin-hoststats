@@ -1,10 +1,6 @@
 # AGENTS.md
 
-This repository follows tehas-standard v2 (`tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/main/v2.
-It is built to v3, the plugin standard, which is normative here:
-https://github.com/tehas-app/tehas-standard/tree/main/v3 (`plugins.md`,
-`coding.md`). `tehas.toml` says `v2` as the bridge until v3 is tagged
-(v3 `plugins.md` §13), then `v3`.
+This repository follows tehas-standard v3 (`.tehas/tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/main/v3
 
 <!-- opening -->
 This repository is the tehas plugin `hoststats`. It started from the example plugin (tehas-app/tehas-plugin-example); its parts are this plugin's own now.
@@ -63,7 +59,7 @@ manifest entry, its grant and its tests.
   plain, in short sentences, with no em dashes; comments terse, saying why.
 - **Do not edit your own gates** in a work cycle: `AGENTS.md`,
   `.github/`, `scripts/architecture.py`, `scripts/architecture_test.py`,
-  `scripts/validate.ts`, `biome.json` and `architecture.toml`. Say in the
+  `scripts/validate.ts`, `biome.json` and `.tehas/architecture.toml`. Say in the
   pull request when one is wrong. The architecture scripts are the same in
   every tehas repository and change in all of them together.
 
@@ -71,14 +67,14 @@ manifest entry, its grant and its tests.
 
 | Rule | Checked by |
 | --- | --- |
-| R1, R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`architecture.toml`); `bin/build` for `dist/` |
+| R1, R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`.tehas/architecture.toml`); `bin/build` for `dist/` |
 | R11: no `fetch` in the views, no raw HTML, Solid only in views | `scripts/architecture.py`; `bin/build` (view imports) |
 | R12: tsc strict; clippy; no `@ts-ignore`, `#[allow(`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types`, `scripts/architecture.py` |
 | R13: the models and the driver's core are pure | `scripts/architecture.py` (`model-pure`) |
 | R14: no provider host or key; `dist/` committed as built | `scripts/architecture.py`, check.yml `plugin` |
 | The manifest against its schema; every part's file; skills well formed | `bin/validate` |
 | Grants declared against grants used; modules listed, named and pure | `bin/validate` |
-| `tehas.toml`; exact pins with a lockfile; TypeScript 7.x; actions pinned by sha | `bin/validate` (`scripts/validate.ts`); `scripts/architecture.py` reads `tehas.toml`'s `[standard]` and `[platform]` |
+| `.tehas/tehas.toml`; exact pins with a lockfile; TypeScript 7.x; actions pinned by sha | `bin/validate` (`scripts/validate.ts`); `scripts/architecture.py` reads `.tehas/tehas.toml`'s `[standard]` and `[platform]` |
 | Formatting and lint (the rules in `biome.json`); shellcheck | `bin/validate`, check.yml |
 | Tests pass | `bin/test`, `bin/validate`, check.yml |
 | R5, R6, R7, R9, R10; tests first; fail closed; no secrets; prose style; gates not edited | review |
@@ -138,13 +134,13 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
 - **One type per seam.** `Greeting` is the one shape of `/out/hello.json`.
 - **Pure core, effects at the edge, host calls behind one module.**
   `answer(login, now)` is pure; only `main.ts` calls `fs.write` or
-  `wasm.load` (and `model-pure` in `architecture.toml` checks it).
+  `wasm.load` (and `model-pure` in `.tehas/architecture.toml` checks it).
 - **Errors as values, no swallowed catch** (*lint*:
   `noEmptyBlockStatements`). `lookUp` returns `{ state: "failed", why }`.
 - **No default exports, small modules** (*lint*: `noDefaultExport`).
   `export function hello()`, one subject to a file.
 - **Readonly and const, no global state** (*lint*: `useConst`,
-  `noParameterAssign`; `architecture.toml`'s `global-state` refuses a
+  `noParameterAssign`; `.tehas/architecture.toml`'s `global-state` refuses a
   top-level `let` or `var`). `export const WORDS: readonly string[]`.
 - **No clever generics** (review). A type parameter earns its place by
   having two callers; `Step<T>` does, a conditional type to save a line
