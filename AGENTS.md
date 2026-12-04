@@ -19,7 +19,15 @@ WebAssembly module). They share the stub in `sim/stub/` and one test set.
 To add a part, copy the nearest one; to remove one, delete its files, its
 manifest entry, its grant and its tests.
 
-## The rules
+## Architecture
+
+The rules of tehas-standard v3 in short, then the departures this
+repository takes. `docs/architecture.md` has the knowledge map, the ports,
+the departures with their reasons and the grades; `docs/adr/` the
+decisions; `docs/architecture-review.md` the questions each pull request
+answers.
+
+### The rules
 
 - **R1 to R10**, the architecture method: one owner for each piece of
   knowledge; outside systems behind ports; a pure core with effects at the
@@ -30,7 +38,8 @@ manifest entry, its grant and its tests.
   verified in `dist/vendor/`. Each view kind is `<name>.ts`, a pure
   `<name>.model.ts` and the one drawing file `<name>.render.tsx`.
 - **R12, typed sources.** TypeScript 7 in `src/`, strict, checked against
-  `tehas.d.ts`; the module's Rust under clippy. No escape hatches.
+  `tehas.d.ts`. No escape hatches (`@ts-ignore`, `@ts-nocheck`, `any`,
+  `{*}`).
   `dist/` is readable: not minified, no `eval`, no `new Function`, no
   source maps, no line over 1,000 characters, in every part but the
   verified `dist/vendor/`. Nothing is bundled; the spec's one allowance is
@@ -41,6 +50,11 @@ manifest entry, its grant and its tests.
   shell module `run(ctx)` drives.
 - **R14, the host's surfaces.** Files, state and the model only through the
   `tehas` module; heavy compute in the plugin's own WebAssembly module.
+- **R15, the prototype is the oracle.** `prototype/index.html` draws the
+  view with sample data; `prototype/oracle/scenarios.js` names each
+  behaviour. A change to what the view shows changes the prototype and its
+  scenario first, and the oracle runs every scenario on the prototype and
+  on the built view.
 - **A driver imports only `tehas`** and its own files. Never `node:`, never a
   package. Packages are fine in `bin/`, `scripts/`, `sim/`, `tests/` and the
   build.
@@ -58,37 +72,73 @@ manifest entry, its grant and its tests.
   a header comment (what, usage, exit statuses) and shellcheck clean; prose
   plain, in short sentences, with no em dashes; comments terse, saying why.
 - **Do not edit your own gates** in a work cycle: `AGENTS.md`,
-  `.github/`, `scripts/architecture.py`, `scripts/architecture_test.py`,
-  `scripts/validate.ts`, `biome.json` and `.tehas/architecture.toml`. Say in the
-  pull request when one is wrong. The architecture scripts are the same in
-  every tehas repository and change in all of them together.
+  `.github/`, `.tehas/`, `scripts/architecture.py`,
+  `scripts/architecture_test.py`, `prototype/oracle/kit/`,
+  `scripts/validate.ts` and `biome.json`. Say in the pull request when one
+  is wrong. The files `.tehas/tehas.toml` pins are tehas-standard's, the
+  same in every tehas repository, and are taken again only with
+  `tools/dot_tehas.py sync`.
+
+### The departures
+
+Each is written in full, with its reason, in `docs/architecture.md`
+section 8.
+
+- **D1, R1.** The output file `/out/host.json`, the action `refresh` and
+  the refresh answer's shape are written in the driver's core and the
+  view's model, which are built apart. `tests/agreement.test.ts` fails when
+  the two disagree.
+- **D2, R11 and R15.** The view's own element, port module and tokens,
+  and a prototype without the kit, until tehas offers its kit to plugin
+  views (tehas-factory#3305).
+- **D3, R12.** `src/tehas.d.ts` and the run's `Ctx` are stand-ins for the
+  host's generated types (tehas-factory#3297).
+- **D4, R13.** The tests run in Node on the stub, not in the engine
+  (tehas-factory#3297).
+- **D5, R14.** The manifest is checked against a copy of the host's
+  schema, and `tehas plugin check` is a placeholder (tehas-factory#3301,
+  #3297).
+- **D6, A5.** No end-to-end run against a real host before a tag.
+- **D7, R12.** The shell and tooling escape counts are filed under R4,
+  since in a plugin R12's checks read `src/` only.
+- **D8.** v3 is a draft, taken from tehas-standard `main` until it is
+  tagged.
+- **D9.** Only the `architecture` job runs with no network. The others
+  install their pinned tools from the npm registry by lockfile, and
+  `check` also installs the Chromium build its locked Playwright names.
 
 ## What enforces each rule
 
 | Rule | Checked by |
 | --- | --- |
-| R1, R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`.tehas/architecture.toml`); `bin/build` for `dist/` |
-| R11: no `fetch` in the views, no raw HTML, Solid only in views | `scripts/architecture.py`; `bin/build` (view imports) |
-| R12: tsc strict; clippy; no `@ts-ignore`, `#[allow(`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types`, `scripts/architecture.py` |
+| R1: the feed path, the output file and the action's name only in their owners; the driver and the view agree on the names and the answer's shape (D1) | `scripts/architecture.py` (`feed-path`, `out-path`, `refresh-action`); `tests/agreement.test.ts` |
+| R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`.tehas/architecture.toml`); `bin/build` for `dist/` |
+| R5: public items per module | `scripts/architecture.py` (`public-items`, reported) |
+| R11: no `fetch` in the views, no raw HTML, Solid only in views, no copy of Solid or the kit, nothing vendored unlisted | `scripts/architecture.py` (`kit-*`, `vendor-unlisted`); `bin/build` (view imports) |
+| R12: tsc strict; shellcheck; no `@ts-ignore`, `@ts-nocheck`, `any`, `{*}`, `# type: ignore`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types` (tsc and shellcheck), `scripts/validate.ts` (the strict family never off in the tsconfig files), `scripts/architecture.py` (`ts-strict`, `ts-escape`, `py-escape`, `tools-ts-escape`, `sh-escape`) |
 | R13: the models and the driver's core are pure | `scripts/architecture.py` (`model-pure`) |
-| R14: no provider host or key; `dist/` committed as built | `scripts/architecture.py`, check.yml `plugin` |
+| R14: no provider host or key; `dist/` committed as built | `scripts/architecture.py` (`plugin-provider`), check.yml `plugin` |
+| R15: the prototype and the built view agree on every scenario | check.yml `oracle` (`prototype/oracle`) |
+| The architecture test itself, offline, against the base on a pull request | check.yml `architecture` |
 | The manifest against its schema; every part's file; skills well formed | `bin/validate` |
 | Grants declared against grants used; modules listed, named and pure | `bin/validate` |
 | `.tehas/tehas.toml`; exact pins with a lockfile; TypeScript 7.x; actions pinned by sha | `bin/validate` (`scripts/validate.ts`); `scripts/architecture.py` reads `.tehas/tehas.toml`'s `[standard]` and `[platform]` |
-| Formatting and lint (the rules in `biome.json`); shellcheck | `bin/validate`, check.yml |
+| Formatting and lint (the rules in `biome.json`) | `bin/validate`, check.yml `check` |
 | Tests pass | `bin/test`, `bin/validate`, check.yml |
-| R5, R6, R7, R9, R10; tests first; fail closed; no secrets; prose style; gates not edited | review |
+| R5, R6, R7, R9, R10, R15's order (prototype first); tests first; fail closed; no secrets; prose style; gates not edited | review (`docs/architecture-review.md`) |
 
-`bin/validate` runs every check above and ends `ready`, or names the first
-thing to fix. check.yml runs the same steps on each pull request.
+`bin/validate` runs every check above but the oracle and ends `ready`, or
+names the first thing to fix. check.yml runs the same steps, and the
+oracle, on each pull request.
 
 ## The gate
 
 ```
 bin/validate   # build, checks, lint, tests, architecture, simulator
+(cd prototype/oracle && npm ci && npm run test:both)   # the oracle
 ```
 
-Run it before you say a change is done, and quote its last line.
+Run both before you say a change is done, and quote their last lines.
 
 ## Views, the port and presses
 
@@ -104,8 +154,8 @@ a drop comes back as `error` (`too-large`, `too-many`, `busy`). `src/view/source
 module that talks on the port.
 
 A press that acts as the person (an `issue:*` grant) gets a confirm the
-host draws. The example's one press, `hello`, acts as nobody and writes
-nothing, so it needs none.
+host draws. This plugin's one press, `refresh`, acts as nobody and writes
+only `/out`, so it needs none.
 
 ## Commits and releases
 
@@ -130,15 +180,17 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
 
 - **Strict, no `any`, `unknown` at the edges** (*lint*: `noExplicitAny`;
   tsc: `strict`, `noUncheckedIndexedAccess`).
-  `const body: unknown = await res.json();`, then narrow it.
-- **One type per seam.** `Greeting` is the one shape of `/out/hello.json`.
+  `let parsed: unknown = JSON.parse(raw);`, then narrow it (`parse` in
+  `src/view/host.model.ts`).
+- **One type per seam.** `Reading` is the one shape of the snapshot the
+  view draws.
 - **Pure core, effects at the edge, host calls behind one module.**
-  `answer(login, now)` is pure; only `main.ts` calls `fs.write` or
-  `wasm.load` (and `model-pure` in `.tehas/architecture.toml` checks it).
+  `unknownPress(ctx)` is pure; only `main.ts` calls `fs.read` or
+  `fs.write` (and `model-pure` in `.tehas/architecture.toml` checks it).
 - **Errors as values, no swallowed catch** (*lint*:
-  `noEmptyBlockStatements`). `lookUp` returns `{ state: "failed", why }`.
+  `noEmptyBlockStatements`). `copy` returns `failed(why)`.
 - **No default exports, small modules** (*lint*: `noDefaultExport`).
-  `export function hello()`, one subject to a file.
+  `export function layout()`, one subject to a file.
 - **Readonly and const, no global state** (*lint*: `useConst`,
   `noParameterAssign`; `.tehas/architecture.toml`'s `global-state` refuses a
   top-level `let` or `var`). `export const WORDS: readonly string[]`.

@@ -4,6 +4,8 @@
 // texts; its five-second poll is gone (the host schedules runs, and the view
 // presses refresh itself), so the feed path and its retry rules go with it.
 // No DOM, no Solid, no network and no clock: the render passes the moment in.
+// The snapshot is parsed once, where it enters (fromOutput), into a Reading;
+// layout draws from that type alone.
 import type { Files, Read } from "./source.js";
 
 export const STALE_AFTER = 90; // past the gap between every:1m runs (60 to 81 s): a run was missed
@@ -23,13 +25,45 @@ export const NO_READING = "No host reading: tehas is not sampling the host for t
 export const MISSING = `no ${OUT} in the run output`;
 
 export type Step<T> = { state: "waiting" } | { state: "ok"; value: T } | { state: "failed"; why: string };
-/** The parsed snapshot, a JSON object as the feed wrote it; layout takes what a reading has. */
-export type Snapshot = Readonly<Record<string, unknown>>;
+
+/** One process of the snapshot, as parsed: a figure the host did not give is null. */
+export interface ProcessReading {
+  readonly pid: number | null;
+  readonly name: string;
+  readonly cpuPercent: number | null;
+  readonly memPercent: number | null;
+  readonly upSeconds: number | null;
+}
+/** One unit of the factory, as parsed: a text the host did not give is "". */
+export interface UnitReading {
+  readonly id: string;
+  readonly unitFileState: string;
+  readonly activeState: string;
+  readonly next: string;
+}
+/** The host section of the snapshot, as parsed. */
+export interface HostReading {
+  readonly cpus: number | null;
+  readonly cpuPercent: number | null;
+  readonly load: readonly [number, number, number] | null;
+  readonly totalMb: number | null;
+  readonly usedMb: number | null;
+  /** The named processes, busiest first as the feed orders them. */
+  readonly processes: readonly ProcessReading[];
+}
+/** The host snapshot, parsed: the one type the view draws from. */
+export interface Reading {
+  /** When the publisher wrote the snapshot, in ms since the epoch; null when it names no moment. */
+  readonly generatedMs: number | null;
+  readonly host: HostReading | null;
+  /** The named units. */
+  readonly units: readonly UnitReading[];
+}
 /** The refresh press's answer, as the driver gives it. */
 export type RefreshAnswer = { state: "ok"; bytes: number } | { state: "failed"; why: string };
 /** What the view has seen: the last run's snapshot, then its press's answer. */
 export interface Seen {
-  output: Step<Snapshot>;
+  output: Step<Reading>;
   press: Step<RefreshAnswer>;
 }
 export const waiting: Seen = { output: { state: "waiting" }, press: { state: "waiting" } };
@@ -86,10 +120,40 @@ const mb = (v: unknown): string => {
   const n = num(v);
   return n == null ? "--" : String(Math.round(n));
 };
-const load = (v: unknown): string[] | null => {
-  const each = list(v).map(num);
-  return each.length === 3 && each.every((n) => n != null) ? each.map((n) => (n as number).toFixed(2)) : null;
+const load = (v: unknown): readonly [number, number, number] | null => {
+  const [a, b, c, ...rest] = list(v).map(num);
+  return a != null && b != null && c != null && rest.length === 0 ? [a, b, c] : null;
 };
+
+/** The snapshot as the view reads it. Unknown fields are ignored; a value of the wrong kind reads as none. */
+export function parse(data: unknown): Reading {
+  const file = object(data) ?? {};
+  const host = object(file.host);
+  const generated = Date.parse(String(file.generatedAt));
+  const mem = host ? object(host.memory) : null;
+  return {
+    generatedMs: Number.isFinite(generated) ? generated : null,
+    host: host && {
+      cpus: num(host.cpus),
+      cpuPercent: num(host.cpuPercent),
+      load: load(host.load),
+      totalMb: num(mem?.totalMb),
+      usedMb: num(mem?.usedMb),
+      processes: list(host.processes).flatMap((p) => {
+        const o = object(p);
+        return o === null || text(o.name) === ""
+          ? []
+          : [{ pid: num(o.pid), name: text(o.name), cpuPercent: num(o.cpuPercent), memPercent: num(o.memPercent), upSeconds: num(o.upSeconds) }];
+      }),
+    },
+    units: list(file.units).flatMap((u) => {
+      const o = object(u);
+      return o === null || text(o.id) === ""
+        ? []
+        : [{ id: text(o.id), unitFileState: text(o.unitFileState), activeState: text(o.activeState), next: text(o.next) }];
+    }),
+  };
+}
 
 // How long a process has been running, in the coarsest unit that reads well.
 export function uptime(secs: unknown): string {
@@ -113,55 +177,37 @@ export function agoText(secs: unknown): string {
   return `${Math.round(at / 86400)} d ago`;
 }
 
-// data: the parsed host snapshot. nowMs: the present, passed in by the render.
-export function layout(data: unknown, nowMs: number): Layout {
-  const file = object(data) ?? {};
-  const host = object(file.host);
-  const generated = Date.parse(String(file.generatedAt));
-  const stale = !host || !(nowMs - generated <= STALE_AFTER * 1000);
+// r: the parsed host snapshot. nowMs: the present, passed in by the render.
+export function layout(r: Reading, nowMs: number): Layout {
+  const host = r.host;
+  const generated = r.generatedMs;
+  const stale = !host || generated === null || !(nowMs - generated <= STALE_AFTER * 1000);
 
-  const mem = host ? object(host.memory) : null;
-  const total = num(mem?.totalMb);
-  const used = num(mem?.usedMb);
+  const total = host?.totalMb ?? null;
+  const used = host?.usedMb ?? null;
   const share = total != null && total > 0 && used != null ? Math.min(1, used / total) : null;
-  const cpus = num(host?.cpus);
-  const cpu = num(host?.cpuPercent);
+  const cpus = host?.cpus ?? null;
+  const cpu = host?.cpuPercent ?? null;
 
   return {
     state: stale ? "stale" : "live",
     present: Boolean(host),
     // Seconds between the moment the publisher wrote the file and nowMs, or
     // null where the file names no moment at all.
-    ageSeconds: Number.isFinite(generated) ? (nowMs - generated) / 1000 : null,
+    ageSeconds: generated === null ? null : (nowMs - generated) / 1000,
     cpus: cpus == null ? "-" : `${Math.round(cpus)} CPUs`,
-    load: (host && load(host.load)) || ["-", "-", "-"],
+    load: host?.load ? host.load.map((n) => n.toFixed(2)) : ["-", "-", "-"],
     cpu: pct(cpu),
     cpuFilled: cpu == null ? 0 : blocks(cpu / 100),
     memory: share == null ? null : { used: mb(used), total: mb(total), percent: Math.round(share * 100), filled: blocks(share) },
     // The snapshot is already the busiest first; this only drops what a longer
     // file would hold and what is not a row at all.
-    rows: list(host?.processes)
-      .filter((p) => {
-        const o = object(p);
-        return o !== null && text(o.name) !== "";
-      })
+    rows: (host?.processes ?? [])
       .slice(0, ROWS)
-      .map((p) => {
-        const o = p as Record<string, unknown>;
-        return { pid: num(o.pid), name: text(o.name), cpu: pct(o.cpuPercent), mem: pct(o.memPercent), up: uptime(o.upSeconds) };
-      }),
+      .map((p) => ({ pid: p.pid, name: p.name, cpu: pct(p.cpuPercent), mem: pct(p.memPercent), up: uptime(p.upSeconds) })),
     // The units of the factory, as tehas top lists them: name, whether systemd
     // has it installed, its state, and when a timer next fires.
-    units: list(file.units)
-      .filter((u) => {
-        const o = object(u);
-        return o !== null && text(o.id) !== "";
-      })
-      .slice(0, UNITS)
-      .map((u) => {
-        const o = u as Record<string, unknown>;
-        return { name: text(o.id), installed: text(o.unitFileState) || "-", state: text(o.activeState) || "-", next: text(o.next) };
-      }),
+    units: r.units.slice(0, UNITS).map((u) => ({ name: u.id, installed: u.unitFileState || "-", state: u.activeState || "-", next: u.next })),
     label:
       `Host: ${cpus == null ? "no cpu count" : `${Math.round(cpus)} cpus`}, ` +
       (stale || !host ? "no recent reading of /proc." : `using ${pct(cpu)} of its cpus.`),
@@ -173,11 +219,6 @@ export function lastReading(v: Layout | null): string {
   return v !== null && v.state === "stale" && v.ageSeconds != null ? `last reading ${agoText(v.ageSeconds)}` : "";
 }
 
-/** True when the value is a snapshot as the view will draw it; layout is the guard. */
-export function isSnapshot(v: unknown): v is Snapshot {
-  return object(v) !== null;
-}
-
 /** The refresh answer in a press's result, as the driver gives it. */
 export function isRefreshAnswer(v: unknown): v is RefreshAnswer {
   const o = object(v);
@@ -187,7 +228,7 @@ export function isRefreshAnswer(v: unknown): v is RefreshAnswer {
 }
 
 /** The snapshot in the host's output: none before the first run writes one. */
-export function fromOutput(r: Read<Files>): Step<Snapshot> {
+export function fromOutput(r: Read<Files>): Step<Reading> {
   if (r.state === "failed") return r;
   const raw = r.value[OUT];
   if (raw === undefined) return { state: "failed", why: MISSING };
@@ -197,7 +238,7 @@ export function fromOutput(r: Read<Files>): Step<Snapshot> {
   } catch {
     return { state: "failed", why: `${OUT} is not JSON` };
   }
-  return isSnapshot(parsed) ? { state: "ok", value: parsed } : { state: "failed", why: `${OUT} is not a host snapshot` };
+  return object(parsed) !== null ? { state: "ok", value: parse(parsed) } : { state: "failed", why: `${OUT} is not a host snapshot` };
 }
 
 /** The refresh answer in a press's result. */
@@ -207,7 +248,7 @@ export function fromAnswer(r: Read<unknown>): Step<RefreshAnswer> {
 }
 
 /** The snapshot to draw, or null where there is none. */
-export function snapshot(seen: Seen): Snapshot | null {
+export function snapshot(seen: Seen): Reading | null {
   return seen.output.state === "ok" ? seen.output.value : null;
 }
 

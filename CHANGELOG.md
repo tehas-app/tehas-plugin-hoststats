@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Moves to tehas-standard v3: the pointer and the architecture checks
+  are in `.tehas/`, the v3 architecture script is pinned by its sha256,
+  CI runs the `architecture` and `oracle` jobs, the view has a prototype
+  and an oracle, and `docs/architecture.md` writes the knowledge map, the
+  departures and the grade.
+- The view parses the host snapshot once, where it enters, into a typed
+  reading; what it draws is unchanged.
 - The view calls a snapshot stale after 90 seconds, not 30, so a panel
   fed by the `every:1m` timed runs stays live between runs.
 - A timed run each minute: the manifest asks `every:1m`, and each timed

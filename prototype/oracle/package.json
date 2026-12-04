@@ -1,0 +1,15 @@
+{
+  "name": "tehas-plugin-hoststats-oracle",
+  "private": true,
+  "type": "module",
+  "description": "Runs the host view's scenarios on the prototype and on the built view.",
+  "scripts": {
+    "test": "node kit/run.js",
+    "test:built": "node kit/run.js --built",
+    "test:both": "node kit/run.js --both"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3",
+    "playwright-core": "1.49.1"
+  }
+}
