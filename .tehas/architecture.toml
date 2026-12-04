@@ -131,7 +131,7 @@ max = 0
 [[check]]
 id = "ts-strict"
 rule = "R12"
-what = "v3 R12: TypeScript strict is never switched off in src/; bin/build runs tsc strict with noEmitOnError, so a strict error stops the build and the types job"
+what = "v3 R12: TypeScript strict is never switched off in src/; the tsconfig files sit outside src/, where scripts/validate.ts holds the strict family on and noEmitOnError set, and bin/build runs tsc strict, so a strict error stops the build and the types job"
 pattern = '''["']?(strict|noImplicitAny|strictNullChecks|noUncheckedIndexedAccess)["']?\s*:\s*false'''
 files = ["src/**"]
 max = 0

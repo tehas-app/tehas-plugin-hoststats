@@ -115,7 +115,7 @@ section 8.
 | R2, R3, R4, R8: driver imports; no computed `import(`, `require(`, `eval` or `Function(`; no `globalThis` or network in a driver; no `any`; no global state | `scripts/architecture.py` (`.tehas/architecture.toml`); `bin/build` for `dist/` |
 | R5: public items per module | `scripts/architecture.py` (`public-items`, reported) |
 | R11: no `fetch` in the views, no raw HTML, Solid only in views, no copy of Solid or the kit, nothing vendored unlisted | `scripts/architecture.py` (`kit-*`, `vendor-unlisted`); `bin/build` (view imports) |
-| R12: tsc strict; no `@ts-ignore`, `@ts-nocheck`, `any`, `{*}`, `# type: ignore`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types`, `scripts/architecture.py` (`ts-strict`, `ts-escape`, `py-escape`, `tools-ts-escape`, `sh-escape`) |
+| R12: tsc strict; shellcheck; no `@ts-ignore`, `@ts-nocheck`, `any`, `{*}`, `# type: ignore`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types` (tsc and shellcheck), `scripts/validate.ts` (the strict family never off in the tsconfig files), `scripts/architecture.py` (`ts-strict`, `ts-escape`, `py-escape`, `tools-ts-escape`, `sh-escape`) |
 | R13: the models and the driver's core are pure | `scripts/architecture.py` (`model-pure`) |
 | R14: no provider host or key; `dist/` committed as built | `scripts/architecture.py` (`plugin-provider`), check.yml `plugin` |
 | R15: the prototype and the built view agree on every scenario | check.yml `oracle` (`prototype/oracle`) |
@@ -123,7 +123,7 @@ section 8.
 | The manifest against its schema; every part's file; skills well formed | `bin/validate` |
 | Grants declared against grants used; modules listed, named and pure | `bin/validate` |
 | `.tehas/tehas.toml`; exact pins with a lockfile; TypeScript 7.x; actions pinned by sha | `bin/validate` (`scripts/validate.ts`); `scripts/architecture.py` reads `.tehas/tehas.toml`'s `[standard]` and `[platform]` |
-| Formatting and lint (the rules in `biome.json`); shellcheck | `bin/validate`, check.yml |
+| Formatting and lint (the rules in `biome.json`) | `bin/validate`, check.yml `check` |
 | Tests pass | `bin/test`, `bin/validate`, check.yml |
 | R5, R6, R7, R9, R10, R15's order (prototype first); tests first; fail closed; no secrets; prose style; gates not edited | review (`docs/architecture-review.md`) |
 
