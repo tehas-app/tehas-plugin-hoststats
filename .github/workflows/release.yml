@@ -1,7 +1,11 @@
-# Tags a release after check passes on main: bin/tag works out the version
-# from the commits' Release: trailers, runs bin/validate, makes the
-# annotated tag, and this job pushes it. To tag by hand instead, delete this
-# file.
+# Releases the plugin after check passes on main (tehas-standard v3, plugin
+# standard §3a): bin/tag works out the version from the commits' Release:
+# trailers, runs bin/validate and makes the annotated tag, and this job
+# pushes it. Then, from that tagged commit, it builds dist/ once, packs the
+# release package <name>-<version>.plugin.tgz, attests its provenance, and
+# attaches it to the tag's release. Hosts run that package and nothing
+# else, by its digest; dist/ is never committed. To tag by hand instead,
+# delete this file.
 name: release
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] the job runs only after a check of a push to main, never a pull request's
@@ -17,10 +21,13 @@ jobs:
   tag:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
-      # git push of the tag; nothing else is written.
+      # git push of the tag and the release package on the tag's release.
       contents: write
+      # The package's provenance attestation (plugin standard §3a, §11).
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +41,7 @@ jobs:
           npm ci --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
       - name: tag
+        id: tag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -41,4 +49,39 @@ jobs:
           bin/tag
           if [ -n "$version" ] && git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
             git push origin "refs/tags/$version"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
+      - name: the release package
+        id: pack
+        if: steps.tag.outputs.version != ''
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          # A fresh dist/ from the tagged commit, never one left by an earlier step.
+          rm -rf dist build
+          bin/build
+          bin/pack "$VERSION"
+          file=$(ls build/release/*-"$VERSION".plugin.tgz)
+          bin/pack --check "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - name: provenance
+        # SLSA v1.1 Build Level 2 provenance for the package (plugin standard
+        # §3a, §11). Our own plugins are public when they ship; a private
+        # repository (one not ready to ship) releases without provenance on
+        # GitHub's plans below Enterprise Cloud, so it is not vetted and is
+        # tested by sideloading.
+        if: steps.tag.outputs.version != '' && !github.event.repository.private
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.pack.outputs.file }}
+      - name: no provenance
+        if: steps.tag.outputs.version != '' && github.event.repository.private
+        run: |
+          echo "::warning::no provenance attested: the repository is private, so this package can only be sideloaded, marked not verified; our own plugins are made public when they ship (plugin standard §3a, §3b)"
+      - name: attach it to the release
+        if: steps.tag.outputs.version != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          FILE: ${{ steps.pack.outputs.file }}
+        run: node scripts/release.mjs "$VERSION" "$FILE"

@@ -1,6 +1,11 @@
 # The architecture test's checks for a plugin repository.
 # scripts/architecture.py is the same in every tehas repository and reads
 # this file. Each max is a ratchet; a max above 0 says why.
+#
+# The checks read src/ only: the test reads tracked files, and dist/ is never
+# tracked (it ships in the release package, plugin standard §3a). bin/build
+# checks the built dist/ for the same imports, eval, Function(, require( and
+# globalThis.
 
 version = 1
 method = "https://github.com/tehas-app/tehas-standard"
@@ -10,8 +15,9 @@ id = "driver-imports"
 rule = "R8"
 what = "a driver imports only tehas and its own files, never node: or a package (spec v2 part 3)"
 pattern = '''\b(from|import)\s*\(?\s*["'](?!tehas["']|\.\.?/)'''
-files = ["src/driver/**/*.ts", "dist/driver/**/*.js"]
+files = ["src/driver/**/*.ts"]
 comment = "//"
+why = "src/driver/ only: the test reads tracked files and dist/ is never tracked (it ships in the release package, plugin standard §3a). bin/build refuses a built driver that imports anything but tehas and its own files."
 max = 0
 
 [[check]]
@@ -19,15 +25,17 @@ id = "no-eval"
 rule = "R3"
 what = "no eval and no Function( in the plugin's own code (spec v2 part 3), comments included"
 pattern = '\beval\b|\bFunction\s*\('
-files = ["src/**/*.ts", "src/**/*.tsx", "dist/**/*.js"]
+files = ["src/**/*.ts", "src/**/*.tsx"]
+why = "src/ only: the test reads tracked files and dist/ is never tracked (it ships in the release package, plugin standard §3a). bin/build refuses eval and Function( in the built driver and view."
 max = 0
 
 [[check]]
 id = "computed-import"
 rule = "R8"
-what = "no dynamic import of anything but a string literal, and no require(, in src/ or dist/"
+what = "no dynamic import of anything but a string literal, and no require(, in src/"
 pattern = '''\bimport\s*\((?!\s*["'][^"'\\]*["']\s*\))|\brequire\s*\('''
-files = ["src/**/*.ts", "src/**/*.tsx", "dist/**/*.js"]
+files = ["src/**/*.ts", "src/**/*.tsx"]
+why = "src/ only: the test reads tracked files and dist/ is never tracked (it ships in the release package, plugin standard §3a). bin/build refuses a computed import and require( in the built driver and view."
 max = 0
 
 [[check]]
@@ -35,7 +43,8 @@ id = "driver-global-lookup"
 rule = "R8"
 what = "a driver looks nothing up by name: no globalThis"
 pattern = '\bglobalThis\b'
-files = ["src/driver/**/*.ts", "dist/driver/**/*.js"]
+files = ["src/driver/**/*.ts"]
+why = "src/driver/ only: the test reads tracked files and dist/ is never tracked (it ships in the release package, plugin standard §3a). bin/build refuses globalThis in the built driver."
 max = 0
 
 [[check]]
@@ -43,8 +52,9 @@ id = "driver-network"
 rule = "R2"
 what = "a driver reaches nothing but the tehas module: no fetch, no sockets"
 pattern = '\bfetch\s*\(|\bWebSocket\b|\bXMLHttpRequest\b'
-files = ["src/driver/**/*.ts", "dist/driver/**/*.js"]
+files = ["src/driver/**/*.ts"]
 comment = "//"
+why = "src/driver/ only: the test reads tracked files and dist/ is never tracked (it ships in the release package, plugin standard §3a). The source is where a fetch or socket is written; the built driver is compiled from it."
 max = 0
 
 [[check]]
@@ -57,8 +67,9 @@ comment = "//"
 max = 0
 
 # Coding standard v3's checks for plugins (R11 to R14), each under its v3
-# rule. In a plugin the script reads src/ only for these rules; dist/ is the
-# host's to vet and the plugin job's to compare.
+# rule. In a plugin the script reads src/ only for these rules; dist/ is never
+# tracked (it ships in the release package, plugin standard §3a): bin/build
+# vets it and the host vets the package.
 
 [[check]]
 id = "ts-escape"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Packs the release package from dist/ as bin/build left it, or checks one
+# (tehas-standard v3, plugin standard §3a). release.yml runs it on the
+# tagged commit after bin/build and attaches the package to the release;
+# bin/validate packs and checks one on every run. scripts/pack.mjs holds the
+# steps and says what a package holds.
+#
+# It runs on the author's machine or in CI, never in the plugin.
+#
+# usage: bin/pack <version>        make build/release/<name>-<version>.plugin.tgz
+#        bin/pack --check <file>   check a package, and that its manifest and
+#                                  skills are this tree's
+# exit: 0 packed or good; 1 refused; 64 usage.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+exec node scripts/pack.mjs "$@"

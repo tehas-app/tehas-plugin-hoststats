@@ -2,8 +2,9 @@
 # Says whether the plugin is ready: the one readiness command. It runs, in
 # order, and stops at the first that fails:
 #
-#   build         bin/build: dist/ from src/, type checked, readable, no eval;
-#                 dist/ as it was must equal that fresh build
+#   build         bin/build: dist/ from src/, type checked, readable, no eval
+#   dist          dist/ is not tracked: it ships in the release package
+#                 (tehas-standard v3, plugin standard §3a), never in git
 #   types         cargo clippy -D warnings on each crate in src/wasm/ (tsc
 #                 ran in build)
 #   checks        the manifest against schema/manifest.schema.json, every
@@ -11,6 +12,7 @@
 #                 used, .tehas/tehas.toml, tsconfig strictness, exact pins with a
 #                 lockfile, TypeScript 7.x and actions pinned by sha
 #                 (scripts/validate.ts)
+#   package       bin/pack dev: the release package packed and checked
 #   lint          Biome (pinned) formats and lints the TypeScript, and
 #                 the bash in bin/ through shellcheck
 #   tests         bin/test
@@ -72,12 +74,10 @@ first_test() { grep -E '^ *not ok [0-9]+ - ' | grep -v -E ' - build/js/tests/' |
 first_error() { grep -E -i 'error|fail|refus' | head -n 1; }
 first_build() { grep -E '^build: |error' | grep -v 'made from' | head -n 1; }
 
-# dist/ as the author left it, to compare with a fresh build of src/.
-digest() { if [ -d dist ]; then (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum); fi; }
-before=$(digest)
 step build first_build bin/build
-if [ "$before" != "$(digest)" ]; then
-  echo "not ready: build: dist/ was not what src/ builds to; bin/build has now rebuilt it, so check the change and keep it"
+echo "validate: dist"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$(git ls-files -- dist)" ]; then
+  echo "not ready: dist: dist/ is tracked; it ships in the release package, never in git, so run git rm -r --cached dist"
   exit 1
 fi
 for crate in src/wasm/*/; do
@@ -87,6 +87,7 @@ for crate in src/wasm/*/; do
 done
 step checks first_problem bash -c 'npx --no-install tsc -p tsconfig.tests.json && node build/js/scripts/validate.js .'
 command -v shellcheck >/dev/null 2>&1 || { echo "not ready: lint: shellcheck is not installed; install it"; exit 1; }
+step package first bin/pack dev
 step lint first bash -c 'npx --no-install biome check . && shellcheck -x bin/*'
 step tests first_test bin/test
 step architecture first_check python3 -I scripts/architecture.py

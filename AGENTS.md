@@ -13,7 +13,9 @@ and the commands; the template's `skills/make-a-plugin/SKILL.md`
 ## What a plugin is
 
 A plugin is files. `src/` is the source people read; `dist/` is what tehas
-vets and runs, made by `bin/build` and committed with `src/`. tehas never
+vets and runs, made by `bin/build` and never committed: the release
+workflow builds it once from the tagged commit and ships it in the release
+package (plugin standard §3a). tehas never
 builds a plugin. A plugin may hold many parts (views, timed runs, skills, a
 WebAssembly module). They share the stub in `sim/stub/` and one test set.
 To add a part, copy the nearest one; to remove one, delete its files, its
@@ -117,7 +119,7 @@ section 8.
 | R11: no `fetch` in the views, no raw HTML, Solid only in views, no copy of Solid or the kit, nothing vendored unlisted | `scripts/architecture.py` (`kit-*`, `vendor-unlisted`); `bin/build` (view imports) |
 | R12: tsc strict; shellcheck; no `@ts-ignore`, `@ts-nocheck`, `any`, `{*}`, `# type: ignore`, `shellcheck disable` | `bin/build`, `bin/validate` (types), check.yml `types` (tsc and shellcheck), `scripts/validate.ts` (the strict family never off in the tsconfig files), `scripts/architecture.py` (`ts-strict`, `ts-escape`, `py-escape`, `tools-ts-escape`, `sh-escape`) |
 | R13: the models and the driver's core are pure | `scripts/architecture.py` (`model-pure`) |
-| R14: no provider host or key; `dist/` committed as built | `scripts/architecture.py` (`plugin-provider`), check.yml `plugin` |
+| R14: no provider host or key; `dist/` never tracked, shipped in the release package (plugin standard §3a) | `scripts/architecture.py` (`plugin-provider`), `bin/validate` (dist, package), check.yml `plugin` |
 | R15: the prototype and the built view agree on every scenario | check.yml `oracle` (`prototype/oracle`) |
 | The architecture test itself, offline, against the base on a pull request | check.yml `architecture` |
 | The manifest against its schema; every part's file; skills well formed | `bin/validate` |
@@ -134,7 +136,7 @@ oracle, on each pull request.
 ## The gate
 
 ```
-bin/validate   # build, checks, lint, tests, architecture, simulator
+bin/validate   # build, dist untracked, checks, release package, lint, tests, architecture, simulator
 (cd prototype/oracle && npm ci && npm run test:both)   # the oracle
 ```
 

@@ -49,7 +49,8 @@ template's `docs/porting.md`; this is what it took here.
    and the driver's fail-closed answer names the case. Most tests set no
    `stand.asks`, so the manifest's own `feed:host` is the grant exercised.
    Each hop has a scenario in `sim/scenarios/`.
-6. `bin/validate` says `ready`, and `dist/` is committed with `src/`.
+6. `bin/validate` says `ready`, and `src/` is committed. `dist/` is never
+   committed: the release workflow builds and packs it (README, Releases).
 7. The port's pull request gets a full review; a grant of `model`, `git`
    or a new surface also gets an adversarial pass. This plugin asks no
    such grant.

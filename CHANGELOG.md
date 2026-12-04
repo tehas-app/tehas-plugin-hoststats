@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Release packages (tehas-standard v3, plugin standard §3a). `dist/` is
+  no longer committed: it is in `.gitignore`, and `bin/validate` and
+  check.yml refuse a tracked `dist/`. `bin/pack <version>` packs the
+  manifest, `dist/`, the named skill files and the index
+  `tehas-package.sha256` into `build/release/<name>-<version>.plugin.tgz`,
+  reproducibly (ustar, sorted, times and owners 0, gzip with no name), and
+  `bin/pack --check <file>` checks one against the standard's archive
+  rules and this tree's manifest. `bin/validate` packs one on every run.
+  release.yml, after tagging, builds `dist/` fresh from the tagged
+  commit, packs it, attests its provenance and attaches it to the tag's
+  release with `scripts/release.mjs`, which never replaces a package
+  already there. The `oracle` job builds `dist/` before it runs the
+  scenarios on the built view. The architecture test's checks read `src/`
+  only; `bin/build` vets the built `dist/`.
 - The driver and the tests type against tehas's generated `tehas.d.ts`,
   vendored unchanged in `types/`, in place of the hand-written stand-in.
   The driver logs through `log.log`, and a failed read or write answers

@@ -9,10 +9,24 @@ import { root } from "../sim/root.ts";
 /** Set inside bin/validate: the tests that run it again skip, so it nests once. */
 export const nested = process.env.TEHAS_EXAMPLE_VALIDATING === "1";
 
-/** A copy of the tracked tree in a new temporary directory, minus `skip`. */
+/** The files of dist/ as bin/build left them: dist/ is never tracked. */
+function builtFiles(): string[] {
+  const dist = path.join(root, "dist");
+  if (!fs.existsSync(dist)) return [];
+  return fs
+    .readdirSync(dist, { recursive: true, encoding: "utf8" })
+    .map((f) => `dist/${f}`)
+    .filter((f) => fs.statSync(path.join(root, f)).isFile());
+}
+
+/**
+ * A copy of the tracked tree and the built dist/ in a new temporary
+ * directory, minus `skip`.
+ */
 export function copyTree(skip: (f: string) => boolean = () => false): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-example-"));
-  const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const files = [...tracked, ...builtFiles()];
   for (const f of files) {
     if (skip(f) || !fs.existsSync(path.join(root, f))) continue;
     fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
