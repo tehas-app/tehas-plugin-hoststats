@@ -126,4 +126,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix prototype/oracle
       - name: the scenarios, on the prototype and on the built view
+        env:
+          # The kit checks itself against this list, and refuses to run when
+          # the list is missing; with no list set it would check nothing.
+          ORACLE_KIT_HASHES: ${{ github.workspace }}/prototype/oracle/kit.sha256
         run: npm --prefix prototype/oracle run -s test:both
