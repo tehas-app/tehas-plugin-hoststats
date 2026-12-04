@@ -168,3 +168,51 @@ what = "no mutable module state in src/: no top-level let or var, exported or no
 pattern = '^(export\s+)?(let|var)\s'
 files = ["src/**/*.ts", "src/**/*.tsx"]
 max = 0
+
+# The plugin's own outside names (coding standard v3 R1). The driver writes
+# the run's output and answers the press; the view reads that output and
+# presses. The two are built apart (dist/driver/, dist/view/) and a view may
+# import only its own dist/view/ files (plugin standard v3 section 7), so
+# each name has two owners, the driver's core and the view's model: a
+# departure, written in docs/architecture.md section 8.
+
+[[check]]
+id = "feed-path"
+rule = "R1"
+what = "the feed:host mount, /feed/host.json, is written in the driver's core alone"
+pattern = '/feed/host\.json'
+files = ["src/**"]
+allowed = ["src/driver/host.ts"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "out-path"
+rule = "R1"
+what = "the run's output file, /out/host.json, is written in the driver's core and the view's model alone"
+pattern = '/out/host\.json'
+files = ["src/**"]
+allowed = ["src/driver/host.ts", "src/view/host.model.ts"]
+comment = "//"
+max = 0
+
+[[check]]
+id = "refresh-action"
+rule = "R1"
+what = "the refresh action's name is written in the driver's core and the view's model alone; the manifest declares it"
+pattern = '''["'`]refresh["'`]'''
+files = ["src/**"]
+allowed = ["src/driver/host.ts", "src/view/host.model.ts"]
+comment = "//"
+max = 0
+
+# What each module exports, for review (coding standard v3 R5): a rise is a
+# question, not a failure.
+[[report]]
+id = "public-items"
+rule = "R5"
+what = "exported names per module in src/"
+pattern = '^export\s+(declare\s+)?(async\s+)?(function|const|let|class|interface|type|enum)\b'
+files = ["src/**/*.ts", "src/**/*.tsx"]
+comment = "//"
+top = 10
