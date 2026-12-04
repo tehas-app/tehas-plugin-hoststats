@@ -103,6 +103,9 @@ section 8.
   since in a plugin R12's checks read `src/` only.
 - **D8.** v3 is a draft, taken from tehas-standard `main` until it is
   tagged.
+- **D9.** Only the `architecture` job runs with no network. The others
+  install their pinned tools from the npm registry by lockfile, and
+  `check` also installs the Chromium build its locked Playwright names.
 
 ## What enforces each rule
 

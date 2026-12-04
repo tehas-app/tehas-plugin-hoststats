@@ -5,6 +5,11 @@
 # `oracle` (R15: the scenarios on the prototype and on the built view) and
 # `check` (the lint, the tests and the simulator). Runs on every pull
 # request and on pushes to main.
+# Only `architecture` runs with no network. The others install their pinned
+# tools from the npm registry by lockfile, and `check` also installs the
+# Chromium build its locked Playwright names, with that browser's system
+# libraries; nothing else is fetched (departure D9, docs/architecture.md
+# section 8.1).
 name: check
 on:
   pull_request:

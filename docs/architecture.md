@@ -107,6 +107,7 @@ Each departure from a v3 rule, with its reason and what ends it.
 | D6 | A5 | no end-to-end run against a real or fixture host before a tag; only the simulator | no tehas release runs `"plugin": 2` plugins yet | a tehas release runs plugin v2 |
 | D7 | R12 | the shell escape count (`sh-escape`, on `bin/*`) and the TypeScript escape count of the tooling outside `src/` (`tools-ts-escape`) are filed under R4 | in a plugin the v3 script reads R12's checks in `src/` only, where there is no shell and no tooling, so under R12 these counts would be lost | the standard says how a plugin counts its tooling |
 | D8 | repository conventions section 1.4 | v3 is taken from tehas-standard `main` (`--ref refs/heads/main`) and AGENTS.md links `tree/main/v3` | v3 is a draft with no date tag | v3 is tagged: `tools/dot_tehas.py sync` at the tag |
+| D9 | repository conventions section 3 | only the `architecture` job runs with no network. `types`, `plugin`, `check` and `oracle` run `npm ci`, which installs the pinned tools from the npm registry by lockfile, and `check` also installs the Chromium build its locked Playwright names, with that browser's system libraries. Nothing else is fetched | a JavaScript plugin's compiler, linter, test runner and browser are packages; with no install there is nothing to type check, build or test | the standard says how a JavaScript plugin installs its tools, or the runner image carries them |
 
 ### 8.2 Fail closed
 
