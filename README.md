@@ -67,6 +67,7 @@ view, and requires the panels to be equal.
 tehas-plugin.json      the manifest (spec 2.0.0-r11)
 src/driver/            the run: read /feed/host.json, write it to /out
 src/view/              the Solid view: model, render, entry
+types/                 tehas's generated types for the host API, vendored unchanged
 sim/                   the stub and the scenarios, development only
 prototype/             the view with sample data, and its oracle
 tests/                 the tests, run by bin/test
@@ -87,20 +88,24 @@ bin/sim                    # the ok scenario, with a Refresh button
 bin/sim --scenario no-feed # the answer when there is no snapshot
 ```
 
-**Not installable yet.** This plugin says `"plugin": 2` and `"spec"`. The
-tehas on `v2.1` today still reads manifest version 1 only
-(`console/core/src/plugin/manifest.rs`), so it refuses this manifest, and
-`tehas plugin check` exits 3. That changes when the manifest reader moves
-to version 2 (tehas-factory#3297, #3301). Until then, develop and test on
-`bin/sim`, and don't install the plugin on a factory.
+**Not installable yet.** The tehas on `v2.1` reads manifest version 2
+and refuses version 1 (tehas-factory#3417), and its manifest tests
+already hold an earlier copy of this manifest as one it accepts. Nothing
+runs the plugin yet: there is no operator, and `tehas plugin check` does
+not exist. Develop and test on `bin/sim`, and don't install the plugin on
+a factory.
 
-`bin/validate` ends `ready`, or names the first thing to fix. Until
-tehas-factory#3297 lands, the stub and the hand-written `src/tehas.d.ts`
-stand in for tehas's fakes and generated types. Going live waits on the
-operator (#3298, #3300), vetting and the signed list (#3301, #3302), the
-feed mount (#3372), and the view wrapper (#3305, #3343); the plugin then
-floats, live from this repository at its vetted commit, with no tehas
-release needed.
+`bin/validate` ends `ready`, or names the first thing to fix. The driver
+and the tests type against `types/tehas.d.ts`, the file tehas generates
+from its plugin world, vendored unchanged; `types/provenance.json` says
+where it came from, and `tests/types.test.ts` fails when the two disagree.
+To take a newer one, copy tehas's `api/tehas.d.ts` over it and update
+the provenance in the same commit. Until tehas-factory#3297 lands its
+fakes and `tehas plugin test`, the stub in `sim/stub/` stands in for them,
+typed by the same file. Going live waits on the operator (#3298, #3300),
+vetting and the signed list (#3301, #3302), the feed mount (#3372), and
+the view wrapper (#3305, #3343); the plugin then floats, live from this
+repository at its vetted commit, with no tehas release needed.
 
 ## Licence
 

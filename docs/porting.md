@@ -44,7 +44,7 @@ template's `docs/porting.md`; this is what it took here.
    Chromium test that the ported view and the 1.x view draw the same
    snapshot the same; the 1.x view code for it is kept under
    `tests/golden/1x/`, byte for byte, and no golden comes from a live read.
-   An input reads as one of three in the stub: `not granted`, `no input`
+   An input reads as one of three in the stub: `not-granted`, `missing`
    (granted, with nothing behind it), or the input; all three are tested,
    and the driver's fail-closed answer names the case. Most tests set no
    `stand.asks`, so the manifest's own `feed:host` is the grant exercised.

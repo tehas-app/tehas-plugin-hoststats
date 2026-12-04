@@ -36,3 +36,10 @@ the issue that ends it.
 * Good, because the plugin is at v3 and its architecture test is green.
 * Bad, because R11, R12, R13 and R14 stay below `met` until tehas ships,
   so the plugin is adopting, not conformant.
+
+### Later
+
+* 2026-12-04: tehas publishes its generated `tehas.d.ts`
+  (tehas-factory#3297), so `src/tehas.d.ts` is gone and `types/tehas.d.ts`,
+  tehas's file vendored unchanged, types the driver and the stub. The
+  other stand-ins stay.
