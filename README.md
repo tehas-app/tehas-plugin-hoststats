@@ -68,6 +68,7 @@ tehas-plugin.json      the manifest (spec 2.0.0-r11)
 src/driver/            the run: read /feed/host.json, write it to /out
 src/view/              the Solid view: model, render, entry
 sim/                   the stub and the scenarios, development only
+prototype/             the view with sample data, and its oracle
 tests/                 the tests, run by bin/test
 schema/ scripts/ bin/  from tehas-plugin-example, the template
 ```
@@ -76,6 +77,7 @@ schema/ scripts/ bin/  from tehas-plugin-example, the template
 
 ```
 bin/validate   # build, checks, lint, tests, architecture, simulator
+(cd prototype/oracle && npm ci && npm run test:both)   # the oracle
 ```
 
 Develop on the simulator:

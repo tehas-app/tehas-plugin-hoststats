@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host (prototype)</title>
+<link rel="stylesheet" href="../src/view/theme.css">
+<link rel="stylesheet" href="../src/view/host.css">
+</head>
+<body>
+<!--
+  The prototype of the host view (coding standard v3 R15): one static file
+  with sample data, served without a build, that draws what the view draws.
+  Its sample worlds are named in the address: ?sample=live (the default),
+  stale, no-feed and refresh-failed. The oracle's scenarios run on it and on
+  the built view (oracle/scenarios.js). Where the two disagree, the build is
+  wrong, unless a decision changes this file first.
+
+  It draws with plain DOM calls, not the kit: tehas does not offer its kit to
+  plugin views yet (tehas-factory#3305), the departure docs/architecture.md
+  writes for R11.
+-->
+<main class="page">
+  <p class="host-none" id="host-none">Reading the host feed.</p>
+  <section class="host" id="host" aria-labelledby="host-title" hidden>
+    <div class="host-head">
+      <h1 id="host-title">HOST</h1>
+      <p class="host-scope"><span id="host-cpus"></span> <span>LOAD</span> <span id="host-load"></span>
+        <span class="host-state" id="host-state" role="status"></span>
+        <span class="host-age" id="host-age"></span></p>
+    </div>
+    <div class="host-body">
+      <p class="host-readings">
+        <span>CPU <span class="host-gauge" id="host-cpu-gauge" aria-hidden="true"></span> <b id="host-cpu"></b></span>
+        <span>MEMORY <span class="host-gauge" id="host-mem-gauge" aria-hidden="true"></span> <b id="host-mem"></b> <b id="host-mem-percent"></b></span>
+      </p>
+      <table class="host-table" aria-label="Processes on the host">
+        <thead><tr><th scope="col">PROCESS</th><th scope="col" class="col-pid">PID</th><th scope="col" class="num">CPU</th><th scope="col" class="num col-mem">MEM</th><th scope="col" class="num">UP</th></tr></thead>
+        <tbody id="host-rows"></tbody>
+      </table>
+      <table class="host-table host-units" id="host-units" aria-label="Units of the factory">
+        <thead><tr><th scope="col">UNIT</th><th scope="col">INSTALLED</th><th scope="col">STATE</th><th scope="col" class="num col-next">NEXT</th></tr></thead>
+        <tbody id="host-unit-rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <button type="button" id="host-refresh">Refresh</button>
+  <p class="host-none" id="host-status"></p>
+</main>
+<script>
+  // The sample data, inline: the snapshot of tests/fixtures/host.json, its
+  // time set from now so that a live reading stays live.
+  const SNAPSHOT = {
+    factory: null, queue: 2, cycle: [], energy: null,
+    host: {
+      cpus: 8, load: [1.2, 0.9, 0.7], cpuPercent: 18.54,
+      memory: { totalMb: 32000, usedMb: 12000, percent: 37.5 },
+      processes: [
+        { pid: 300, name: "agent", cpuPercent: 40, memPercent: 7.3, upSeconds: 989 },
+        { pid: 200, name: "tehas-cycle", cpuPercent: 2, memPercent: 4.9, upSeconds: 61 },
+        { pid: 100, name: "systemd", cpuPercent: null, memPercent: 1.8, upSeconds: 86500 },
+        { pid: 99, name: "", cpuPercent: 1, memPercent: 1, upSeconds: 1 },
+      ],
+    },
+    units: [
+      { id: "tehas-dispatch.timer", activeState: "active", unitFileState: "enabled", next: "12:02:00" },
+      { id: "tehas-cycle@41.service", activeState: "active", unitFileState: "", next: "" },
+    ],
+  };
+  // Each sample world: how old the snapshot is (none: no snapshot at all),
+  // and what the refresh press answers.
+  const SAMPLES = {
+    live: { ageMs: 4000, answer: { state: "ok", bytes: 2048 } },
+    stale: { ageMs: 2 * 3600 * 1000, answer: { state: "ok", bytes: 2048 } },
+    "no-feed": { ageMs: null, answer: { state: "failed", why: "the feed is unreadable: no input" } },
+    "refresh-failed": { ageMs: 4000, answer: { state: "failed", why: "the feed is unreadable: test-why" } },
+  };
+  const sample = SAMPLES[new URLSearchParams(location.search).get("sample") || "live"] || SAMPLES.live;
+
+  const $ = (id) => document.getElementById(id);
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const pct = (v) => (num(v) == null ? "--" : Math.round(v * 10) / 10 + "%");
+  const blocks = (share) => Math.max(0, Math.min(10, Math.round(share * 10)));
+  const uptime = (s) => (s == null || s < 0 ? "-" : s < 60 ? Math.round(s) + " s" : s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? Math.floor(s / 3600) + " h" : Math.floor(s / 86400) + " d");
+  const ago = (s) => { const a = Math.max(0, s); return a < 90 ? "just now" : a < 5400 ? Math.round(a / 60) + " min ago" : a < 129600 ? Math.round(a / 3600) + " h ago" : Math.round(a / 86400) + " d ago"; };
+  const gauge = (el, filled) => el.replaceChildren(...Array.from({ length: 10 }, (_, i) => { const b = document.createElement("i"); if (i < filled) b.className = "is-used"; return b; }));
+  const row = (cells) => { const tr = document.createElement("tr"); cells.forEach(([tag, text, cls], i) => { const c = document.createElement(tag); if (i === 0) c.scope = "row"; if (cls) c.className = cls; c.textContent = text; tr.append(c); }); return tr; };
+
+  function draw(snapshot) {
+    const host = snapshot.host;
+    const ageS = (Date.now() - Date.parse(snapshot.generatedAt)) / 1000;
+    const live = ageS <= 90;
+    $("host-none").hidden = true;
+    $("host").hidden = false;
+    $("host-cpus").textContent = host.cpus + " CPUs";
+    $("host-load").textContent = host.load.map((n) => n.toFixed(2)).join(" ");
+    $("host-state").textContent = live ? "LIVE" : "STALE";
+    $("host-state").dataset.state = live ? "live" : "stale";
+    $("host-age").textContent = live ? "" : "last reading " + ago(ageS);
+    $("host-cpu").textContent = pct(host.cpuPercent);
+    gauge($("host-cpu-gauge"), blocks(host.cpuPercent / 100));
+    const share = Math.min(1, host.memory.usedMb / host.memory.totalMb);
+    $("host-mem").textContent = Math.round(host.memory.usedMb) + " of " + Math.round(host.memory.totalMb) + " MB";
+    $("host-mem-percent").textContent = Math.round(share * 100) + "%";
+    gauge($("host-mem-gauge"), blocks(share));
+    $("host-rows").replaceChildren(...host.processes.filter((p) => p.name).slice(0, 15).map((p) =>
+      row([["th", p.name], ["td", p.pid == null ? "-" : String(p.pid), "col-pid"], ["td", pct(p.cpuPercent), "num"], ["td", pct(p.memPercent), "num col-mem"], ["td", uptime(p.upSeconds), "num"]])));
+    $("host-unit-rows").replaceChildren(...snapshot.units.filter((u) => u.id).slice(0, 30).map((u) =>
+      row([["th", u.id], ["td", u.unitFileState || "-"], ["td", u.activeState || "-"], ["td", u.next, "num col-next"]])));
+  }
+
+  // The press: the host answers after a moment, and the status line says it.
+  // The status line follows a press only once there is a snapshot to press for.
+  let drawn = false;
+  const answered = (a) => { if (!drawn) return; $("host-status").textContent = a.state === "ok" ? "Refreshed: " + a.bytes + " bytes." : "Refresh failed: " + a.why + "."; };
+  const press = () => setTimeout(() => answered(sample.answer), 50);
+  $("host-refresh").addEventListener("click", press);
+
+  // The host pushes the last run's output after a moment; with a snapshot,
+  // the view presses refresh once on its own, as the built view does.
+  setTimeout(() => {
+    if (sample.ageMs == null) {
+      $("host-none").textContent = "No host reading: tehas is not sampling the host for this plugin.";
+      return;
+    }
+    draw({ ...SNAPSHOT, generatedAt: new Date(Date.now() - sample.ageMs).toISOString() });
+    drawn = true;
+    $("host-status").textContent = "Reading the host feed.";
+    press();
+  }, 50);
+</script>
+</body>
+</html>
