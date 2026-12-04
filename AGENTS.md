@@ -88,9 +88,9 @@ section 8.
   the refresh answer's shape are written in the driver's core and the
   view's model, which are built apart. `tests/agreement.test.ts` fails when
   the two disagree.
-- **D2, R11.** The view's own element, port module and tokens, and a
-  prototype without the kit, until tehas offers its kit to plugin views
-  (tehas-factory#3305).
+- **D2, R11 and R15.** The view's own element, port module and tokens,
+  and a prototype without the kit, until tehas offers its kit to plugin
+  views (tehas-factory#3305).
 - **D3, R12.** `src/tehas.d.ts` and the run's `Ctx` are stand-ins for the
   host's generated types (tehas-factory#3297).
 - **D4, R13.** The tests run in Node on the stub, not in the engine

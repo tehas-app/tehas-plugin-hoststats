@@ -5,7 +5,7 @@
 // port of 127.0.0.1 and says where on stderr. GET /_plan gives what the
 // host says in the sample world chosen last (POST /_reset, its name in the
 // body; live when it names none): the last run's output files and the
-// refresh press's answer. The snapshot is tests/fixtures/host.json, its
+// refresh presses' answers. The snapshot is tests/fixtures/host.json, its
 // time set from now, as the prototype's is.
 
 import fs from "node:fs";
@@ -20,19 +20,20 @@ const OUT = "/out/host.json";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
 // Each sample world: how old the snapshot is (none: no snapshot at all),
-// and what the refresh press answers. The prototype names the same four.
+// and what each refresh press answers in turn, the last one again after.
+// The prototype names the same four.
 const SAMPLES = {
-  live: { ageMs: 4000, answer: { state: "ok", bytes: 2048 } },
-  stale: { ageMs: 2 * 3600 * 1000, answer: { state: "ok", bytes: 2048 } },
-  "no-feed": { ageMs: null, answer: { state: "failed", why: "the feed is unreadable: no input" } },
-  "refresh-failed": { ageMs: 4000, answer: { state: "failed", why: "the feed is unreadable: test-why" } },
+  live: { ageMs: 4000, answers: [{ state: "ok", bytes: 2048 }, { state: "ok", bytes: 4096 }] },
+  stale: { ageMs: 2 * 3600 * 1000, answers: [{ state: "ok", bytes: 2048 }] },
+  "no-feed": { ageMs: null, answers: [{ state: "failed", why: "the feed is unreadable: no input" }] },
+  "refresh-failed": { ageMs: 4000, answers: [{ state: "failed", why: "the feed is unreadable: test-why" }] },
 };
 let sample = SAMPLES.live;
 
 function plan() {
-  if (sample.ageMs == null) return { files: {}, answer: sample.answer };
+  if (sample.ageMs == null) return { files: {}, answers: sample.answers };
   const snapshot = { ...SNAPSHOT, generatedAt: new Date(Date.now() - sample.ageMs).toISOString() };
-  return { files: { [OUT]: JSON.stringify(snapshot) }, answer: sample.answer };
+  return { files: { [OUT]: JSON.stringify(snapshot) }, answers: sample.answers };
 }
 
 const server = http.createServer((req, res) => {

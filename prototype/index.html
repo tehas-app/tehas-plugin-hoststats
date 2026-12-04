@@ -68,12 +68,12 @@
     ],
   };
   // Each sample world: how old the snapshot is (none: no snapshot at all),
-  // and what the refresh press answers.
+  // and what each refresh press answers in turn, the last one again after.
   const SAMPLES = {
-    live: { ageMs: 4000, answer: { state: "ok", bytes: 2048 } },
-    stale: { ageMs: 2 * 3600 * 1000, answer: { state: "ok", bytes: 2048 } },
-    "no-feed": { ageMs: null, answer: { state: "failed", why: "the feed is unreadable: no input" } },
-    "refresh-failed": { ageMs: 4000, answer: { state: "failed", why: "the feed is unreadable: test-why" } },
+    live: { ageMs: 4000, answers: [{ state: "ok", bytes: 2048 }, { state: "ok", bytes: 4096 }] },
+    stale: { ageMs: 2 * 3600 * 1000, answers: [{ state: "ok", bytes: 2048 }] },
+    "no-feed": { ageMs: null, answers: [{ state: "failed", why: "the feed is unreadable: no input" }] },
+    "refresh-failed": { ageMs: 4000, answers: [{ state: "failed", why: "the feed is unreadable: test-why" }] },
   };
   const sample = SAMPLES[new URLSearchParams(location.search).get("sample") || "live"] || SAMPLES.live;
 
@@ -113,7 +113,8 @@
   // The status line follows a press only once there is a snapshot to press for.
   let drawn = false;
   const answered = (a) => { if (!drawn) return; $("host-status").textContent = a.state === "ok" ? "Refreshed: " + a.bytes + " bytes." : "Refresh failed: " + a.why + "."; };
-  const press = () => setTimeout(() => answered(sample.answer), 50);
+  let presses = 0;
+  const press = () => { const a = sample.answers[Math.min(presses++, sample.answers.length - 1)]; setTimeout(() => answered(a), 50); };
   $("host-refresh").addEventListener("click", press);
 
   // The host pushes the last run's output after a moment; with a snapshot,

@@ -48,8 +48,9 @@ scenario("with no snapshot the page says tehas is not sampling the host", async 
 scenario("the view refreshes once on its own, and Refresh answers again", async (p, check) => {
   check("the first refresh is answered", !!(await p.find("#host-status", "Refreshed: 2048 bytes.")));
   await p.press("#host-refresh", "Refresh");
-  await p.wait(200);
-  check("the press is answered", text(p, "host-status") === "Refreshed: 2048 bytes.");
+  // The sample world answers the second press with another size, so only
+  // the press's own answer can put it on the status line.
+  check("the press is answered with its own answer", !!(await p.find("#host-status", "Refreshed: 4096 bytes.")));
 });
 
 scenario("a refresh that fails says why, and the reading stays drawn", async (p, check) => {

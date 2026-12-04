@@ -100,7 +100,7 @@ Each departure from a v3 rule, with its reason and what ends it.
 | | Rule | Departure | Reason | Ends when |
 | --- | --- | --- | --- | --- |
 | D1 | R1 | `/out/host.json`, `refresh` and the refresh answer's shape are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other, and `tests/agreement.test.ts` fails when the two disagree on any of the three (a mutant of either side is caught) | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard v3 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
-| D2 | R11 | the view defines its own element (`src/view/element.ts`) instead of the kit's `island()`, talks on its own port module (`src/view/source.ts`) instead of the kit's `feed.js` and `press.js`, and keeps its own tokens (`src/view/theme.css`) instead of `kit.css` and the `tehas-` properties; the prototype draws without the kit | tehas does not offer its kit to plugin views yet | tehas-factory#3305 ships the kit to plugin views |
+| D2 | R11, R15 | the view defines its own element (`src/view/element.ts`) instead of the kit's `island()`, talks on its own port module (`src/view/source.ts`) instead of the kit's `feed.js` and `press.js`, and keeps its own tokens (`src/view/theme.css`) instead of `kit.css` and the `tehas-` properties; the prototype draws without the kit | tehas does not offer its kit to plugin views yet | tehas-factory#3305 ships the kit to plugin views |
 | D3 | R12, A1, A2 | `src/tehas.d.ts` is a hand-written stand-in for the host's generated `tehas.d.ts`, and the run's `Ctx` is declared in `src/driver/host.ts`; there is no `solid.d.ts` or `kit.d.ts` from the host, so the view types against `@solidjs/web` at the kit's version | tehas does not publish the generated types yet | tehas-factory#3297 |
 | D4 | R13 | the models' and the driver's tests run in Node on the stub (`bin/test`), not as `dist/test/` in the engine | `tehas plugin test` does not exist yet | tehas-factory#3297 |
 | D5 | R14, plugin standard sections 4 and 13 | the manifest is checked against a copy of the schema (`schema/manifest.schema.json`), not the host's `api/` schema, and the `plugin` job's `tehas plugin check` is a placeholder that does not fail | tehas does not publish the schema or the command yet | tehas-factory#3301 and #3297 |
@@ -146,9 +146,9 @@ Each band names its evidence.
 | R12 | mostly | `types` job, tsc 7.0.2 strict; `ts-strict`, `ts-escape`, `py-escape` at 0; the host's types are a stand-in (D3) |
 | R13 | mostly | the models pure and tested; not in the engine (D4) |
 | R14 | partial | `plugin` job builds and diffs `dist/`; `plugin-provider` 0; `tehas plugin check` and the host's schema missing (D5) |
-| R15 | met | `prototype/index.html`, five scenarios in `prototype/oracle/scenarios.js`, the `oracle` job on the prototype and the built view |
+| R15 | mostly | `prototype/index.html`, five scenarios in `prototype/oracle/scenarios.js`, the `oracle` job on the prototype and the built view; the prototype draws without the kit (D2) |
 
 Pass lines: **adopting** (every rule at `partial` or better, the
 architecture test in CI, the knowledge map written). Not yet
-**conformant**: R1, R4, R11, R12, R13 and R14 are below `met`; R11 to R14
-wait on tehas-factory#3297, #3301 and #3305.
+**conformant**: R1, R4, R11, R12, R13, R14 and R15 are below `met`; R11 to
+R15 wait on tehas-factory#3297, #3301 and #3305.

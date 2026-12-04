@@ -5,7 +5,8 @@
 // served, in the page the fixture serves (dist/view/index.html). Page.start
 // plays the host element around it, as sim/gate.ts does in a browser: on
 // the load it hands the view one port, answers `ready` with the last run's
-// output and a press with its answer, each with the next single-use nonce.
+// output and each press of refresh with the plan's next answer, each with
+// the next single-use nonce; a press of any other action is refused by name.
 // What the host says is the fixture's sample world (serve.mjs, /_plan).
 
 import { register } from "node:module";
@@ -27,6 +28,7 @@ export const Page = {
   start({ window, fetch }) {
     const { port1: host, port2: view } = new MessageChannel();
     let issued = "";
+    let presses = 0;
     const send = (m) => host.postMessage({ v: 1, ...m });
     const started = fetch("/_plan").then((r) => r.json()).then((plan) => {
       host.onmessage = (m) => {
@@ -36,7 +38,12 @@ export const Page = {
           send({ type: "output", run: { id: "test-run-1", at: "2000-01-01T00:00:00.000Z" }, files: plan.files, next: issued });
         } else if (d?.type === "press" && d.nonce === issued) {
           issued = nonce();
-          send({ type: "answer", nonce: d.nonce, result: plan.answer, next: issued });
+          if (d.action !== "refresh") {
+            send({ type: "answer", nonce: d.nonce, error: { code: "no-action", text: "no action " + String(d.action) }, next: issued });
+            return;
+          }
+          const result = plan.answers[Math.min(presses++, plan.answers.length - 1)];
+          send({ type: "answer", nonce: d.nonce, result, next: issued });
         }
       };
       const e = new window.Event("message");
