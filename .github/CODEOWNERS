@@ -1,0 +1,15 @@
+# The gate files: a change to one asks the owner for review. Whether a merge
+# waits for that review is the ruleset on main's call, not this file's.
+# A gate file changes only in a pull request of its own, with the owner's
+# yes (tehas-standard v3, repository conventions section 8).
+/.github/ @janit
+/.tehas/ @janit
+/AGENTS.md @janit
+/biome.json @janit
+/bin/tag @janit
+/bin/validate @janit
+/scripts/architecture.py @janit
+/scripts/architecture_test.py @janit
+/scripts/validate.ts @janit
+/prototype/oracle/kit/ @janit
+/prototype/oracle/kit.sha256 @janit
