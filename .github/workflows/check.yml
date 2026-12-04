@@ -1,7 +1,8 @@
-# The plugin's gate, the steps bin/validate runs, in three jobs: `types`
-# (coding standard v3 R12), `plugin` (R14: dist/ built and committed, the
-# checks, tehas plugin check once tehas has it) and `check` (the lint, the
-# tests, the architecture test and the simulator). Runs on every pull
+# The plugin's gate, the steps bin/validate runs, in the jobs tehas-standard
+# v3 names (repository conventions section 3): `types` (coding standard R12),
+# `plugin` (R14: dist/ built and committed, the checks, tehas plugin check
+# once tehas has it), `architecture` (the architecture test, offline), and
+# `check` (the lint, the tests and the simulator). Runs on every pull
 # request and on pushes to main.
 name: check
 on:
@@ -25,16 +26,11 @@ jobs:
         with:
           node-version: 22.22.1
       - name: the pinned tools
-        run: |
-          npm ci --no-audit --no-fund
-          # The Rust that src/wasm/score/rust-toolchain.toml pins, with its target.
-          if [ -d src/wasm/score ]; then (cd src/wasm/score && rustup toolchain install); fi
+        run: npm ci --no-audit --no-fund
       - name: tsc, strict
         run: |
           bin/build
           npx --no-install tsc -p tsconfig.tests.json
-      - name: clippy
-        run: if [ -d src/wasm/score ]; then (cd src/wasm/score && CARGO_TARGET_DIR=../../../build/wasm cargo clippy --locked --release --target wasm32-wasip1 -- -D warnings); fi
 
   plugin:
     runs-on: ubuntu-24.04
@@ -47,9 +43,7 @@ jobs:
         with:
           node-version: 22.22.1
       - name: the pinned tools
-        run: |
-          npm ci --no-audit --no-fund
-          if [ -d src/wasm/score ]; then (cd src/wasm/score && rustup toolchain install); fi
+        run: npm ci --no-audit --no-fund
       - name: build
         run: bin/build
       - name: dist/ is committed as built
@@ -69,8 +63,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # architecture.py --base reads the base's .tehas/architecture.toml from git.
-          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22.22.1
@@ -78,25 +70,35 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
-          if [ -d src/wasm/score ]; then (cd src/wasm/score && rustup toolchain install); fi
       - name: lint
         run: |
           npx --no-install biome check .
           shellcheck -x bin/*
       - name: tests
         run: bin/test
+      - name: the simulator, every scenario
+        run: bin/sim --smoke --no-build
+
+  architecture:
+    # Python and git only: no install, no network. The script refuses to run
+    # when a file .tehas/tehas.toml pins (itself and its test included)
+    # differs from its sha256.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # architecture.py --base reads the base's .tehas/architecture.toml from git.
+          fetch-depth: 0
+      - name: the script's own tests
+        run: python3 -I scripts/architecture_test.py
       - name: the architecture test
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # The script refuses to run when a file .tehas/tehas.toml pins
-          # (itself and its test included) differs from its sha256, so
-          # nothing is fetched.
-          python3 -I scripts/architecture_test.py
           if [ -n "$BASE_REF" ]; then
             python3 -I scripts/architecture.py --base "origin/$BASE_REF"
           else
             python3 -I scripts/architecture.py
           fi
-      - name: the simulator, every scenario
-        run: bin/sim --smoke --no-build
