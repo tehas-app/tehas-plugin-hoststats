@@ -107,10 +107,12 @@ max = 0
 [[check]]
 id = "kit-solid-import"
 rule = "R11"
-what = "v3 R11: Solid is imported only by the view's files in src/view/"
+what = "v3 R11: Solid is imported only by the view's one drawing file; anywhere else in src/, a new folder included, is counted"
 pattern = '''from\s*["'](solid-js|@solidjs/web)'''
-files = ["src/driver/**/*.ts", "src/view/*.model.ts", "src/view/source.ts"]
+files = ["src/**"]
+allowed = ["src/view/*.render.tsx"]
 max = 0
+why = "the scope is all of src/ less the drawing files, so a module in a new folder is counted; before, three named places were counted and any other was not"
 
 [[check]]
 id = "kit-copy"
