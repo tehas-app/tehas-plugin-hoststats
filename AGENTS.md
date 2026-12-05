@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository follows tehas-standard v3 (`.tehas/tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/main/v3
+This repository follows tehas-standard v3 (`.tehas/tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/v3/v3
 
 <!-- opening -->
 This repository is the tehas plugin `hoststats`. It started from the example plugin (tehas-app/tehas-plugin-example); its parts are this plugin's own now.
@@ -103,9 +103,8 @@ section 8.
 - **D6, A5.** No end-to-end run against a real host before a tag.
 - **D7, R12.** The shell and tooling escape counts are filed under R4,
   since in a plugin R12's checks read `src/` only.
-- **D8.** v3 is a draft, taken from tehas-standard `main` until it is
-  tagged.
-- **D9.** Only the `architecture` job runs with no network. The others
+- **D9.** Only the `architecture` job installs nothing; it fetches only the
+  standard's latest v3 stamp. The others
   install their pinned tools from the npm registry by lockfile, and
   `check` also installs the Chromium build its locked Playwright names.
 

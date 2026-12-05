@@ -3,10 +3,12 @@
 # tsc strict and shellcheck), `plugin` (R14: dist/ built fresh and never
 # tracked, the checks, the release package packed and checked, tehas plugin
 # check once tehas has it), `architecture` (the
-# architecture test, offline), `oracle` (R15: the scenarios on the
+# architecture test, at the
+# standard's latest v3 stamp), `oracle` (R15: the scenarios on the
 # prototype and on the built view) and `check` (the lint, the tests and the
 # simulator). Runs on every pull request and on pushes to main.
-# Only `architecture` runs with no network. The others install their pinned
+# `architecture` installs nothing and fetches only the standard's latest
+# v3 stamp. The others install their pinned
 # tools from the npm registry by lockfile, and `check` also installs the
 # Chromium build its locked Playwright names, with that browser's system
 # libraries; nothing else is fetched (departure D9, docs/architecture.md
@@ -90,7 +92,8 @@ jobs:
         run: bin/sim --smoke --no-build
 
   architecture:
-    # Python and git only: no install, no network. The script refuses to run
+    # Python and git only: no install. It fetches only the standard's latest
+    # v3 stamp, which the script reads its check libraries from. The script refuses to run
     # when a file .tehas/tehas.toml pins (itself and its test included)
     # differs from its sha256.
     runs-on: ubuntu-24.04

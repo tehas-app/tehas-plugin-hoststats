@@ -1,10 +1,8 @@
 # How this repository is kept, for the tehas system. Each table has one
 # owner; [standard] and [platform] are scripts/architecture.py's for now.
 #
-# Plugins follow coding standard v3, the plugin standard. v3 is still a
-# draft with no date tag, so it is taken from tehas-standard's main, and
-# taken again with dot_tehas.py sync once v3 is tagged. A standard only goes
-# up.
+# Plugins follow coding standard v3, the plugin standard. The repository follows the v3 line: each run of the architecture test
+# resolves the line's latest stamp. A standard only goes up.
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
 version = "v3"
@@ -34,5 +32,5 @@ profiles = []
 "prototype/oracle/kit/scenario.js" = "8197de794f566eebdfcde15efd6c27842d17f483773935a5d96e890b9dc9cbe5"
 "prototype/oracle/kit/serve.js" = "dd6e1f4c09c485dd4fa79bff3afaf3927ddfd11427363e7209538d95733ac680"
 "prototype/oracle/kit/types.js" = "33d2072c48ee3859c13c04e2c156ef270a871aa30ca5d42f5e716310c33fb8c6"
-"scripts/architecture.py" = "25052b228455ee870828ba0ad29dcf2cdd9650b38a20413c60ddebbf226dca84"
-"scripts/architecture_test.py" = "9cea6317828b3caef4da399df5eefd4703f37a9e190bf1cd4f225df02d929657"
+"scripts/architecture.py" = "bca0c4dbc89caa4b644c348b8ba5a80fd1a2599349fc7ccc4f97b4a055f53a87"
+"scripts/architecture_test.py" = "d7e0280a8c13302659aff3aeb4fe101795c8097e8448c29b76a7d17462ecd984"

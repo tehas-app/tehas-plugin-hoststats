@@ -1,9 +1,9 @@
 # Architecture review questions
 
 Reference: the review questions of tehas-standard v3, copied from
-[v3/repository.md](https://github.com/tehas-app/tehas-standard/blob/main/v3/repository.md)
-section 5 on tehas-standard main, since v3 is a draft and ships no file of
-its own for them. Take them again when v3 is tagged.
+[v3/repository.md](https://github.com/tehas-app/tehas-standard/blob/v3/v3/repository.md)
+section 5, at the stamp `2026-12-05.3` (v3.2). Take them again when a
+later stamp changes the section.
 
 Every pull request is reviewed against these questions by whoever reviews
 it today. A "no" is fixed or answered in the pull request with a reason; a
@@ -26,7 +26,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? |
 | R14 | Does a plugin now make its own copy of a surface the host offers? |
-| R15 | Does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? |
+| R15 | Where the repository keeps the oracle: does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
 | A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
 

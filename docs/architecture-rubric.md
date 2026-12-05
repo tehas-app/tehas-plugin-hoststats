@@ -1,9 +1,9 @@
 # Architecture grading rubric
 
 Reference: the grading rubric of tehas-standard v3, copied from
-[v3/repository.md](https://github.com/tehas-app/tehas-standard/blob/main/v3/repository.md)
-section 6 on tehas-standard main, since v3 is a draft and ships no file of
-its own for it. Take it again when v3 is tagged. The grades are in
+[v3/repository.md](https://github.com/tehas-app/tehas-standard/blob/v3/v3/repository.md)
+section 6, at the stamp `2026-12-05.3` (v3.2). Take it again when a
+later stamp changes the section. The grades are in
 [architecture.md](architecture.md), section 10.
 
 Each rule is graded on four bands, at adoption, before each release, and
