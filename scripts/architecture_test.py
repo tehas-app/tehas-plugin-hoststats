@@ -19,6 +19,11 @@ import architecture  # noqa: E402
 
 URL = architecture.STANDARD_URL
 
+# No test reaches the network: a follower reads the standard from a local
+# repository a test names, and the cache is a throwaway directory.
+os.environ["XDG_CACHE_HOME"] = tempfile.mkdtemp(prefix="tehas-cache-")
+os.environ[architecture.FROM_ENV] = os.path.join(tempfile.mkdtemp(prefix="tehas-none-"), "no-standard")
+
 CONFIG = '''version = 1
 
 [[check]]
@@ -91,6 +96,9 @@ def pointer(standard):
     is already TOML (it holds a table)."""
     if "[" in standard:
         return standard + "\n"
+    if standard == "v3":
+        # the living line v3 records the stamp it resolved to
+        return f'[standard]\nurl = "{URL}"\nversion = "v3"\nstamp = "v3.0"\n'
     return f'[standard]\nurl = "{URL}"\nversion = "{standard}"\n'
 
 
@@ -1315,7 +1323,7 @@ class Versions(unittest.TestCase):
         r.write("AGENTS.md", agents("v2"))
         code, out = r.run("--base", "main")
         self.assertEqual(code, 2, out)
-        self.assertIn("the standard goes down from v3 at main to v2", out)
+        self.assertIn("the standard goes down from v3.0 at main to v2", out)
 
     def test_with_a_base_at_v3_deleting_the_file_fails(self):
         r = v3_repo()
@@ -1323,7 +1331,7 @@ class Versions(unittest.TestCase):
         r.git("rm", "-q", "tehas.toml")
         code, out = r.run("--base", "main")
         self.assertEqual(code, 2, out)
-        self.assertIn("goes down from v3 at main to none", out)
+        self.assertIn("goes down from v3.0 at main to none", out)
 
     def test_with_a_base_at_v3_1_writing_v3_fails(self):
         r = v3_repo("v3.1")
@@ -1354,7 +1362,121 @@ class Versions(unittest.TestCase):
         r.write("AGENTS.md", agents("v3"))
         code, out = r.run("--base", "main")
         self.assertEqual(code, 0, out)
-        self.assertIn("This head names v3, at or above v3", out)
+        self.assertIn("This head names v3.0, at or above v3", out)
+
+
+class LivingLine(unittest.TestCase):
+    """The living line's pointer shapes (proposals/v4-living-line.md):
+    `version = "v4"` names the line and records the stamp it resolved to,
+    `version = "v4.2"` is frozen. The script's tables grow when `v4` exists;
+    these patch what the script knows and drive the mechanism."""
+
+    def knows_v4(self):
+        return (mock.patch.object(architecture, "STANDARDS", ("v1", "v2", "v3", "v4")),
+                mock.patch.object(architecture, "MINORED", ("v2", "v3", "v4")),
+                mock.patch.object(architecture, "SCRIPT", "v4"))
+
+    def in_doc(self, table):
+        p1, p2, p3 = self.knows_v4()
+        with p1, p2, p3:
+            return architecture.standard_in_doc({"standard": dict(table)}, "tehas.toml")
+
+    def test_a_line_pointer_names_the_line_and_records_its_stamp(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v4", "stamp": "v4.2"}), "v4")
+
+    def test_the_first_stamp_of_a_line_is_vN0(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v4", "stamp": "v4.0"}), "v4")
+
+    def test_a_line_with_no_stamp_follows_it(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v4"}), "v4")
+        self.assertEqual(architecture.follows({"standard": {"url": URL, "version": "v4"}}), "v4")
+        self.assertIsNone(architecture.follows({"standard": {"url": URL, "version": "v4", "stamp": "2026-12-05"}}))
+        self.assertIsNone(architecture.follows({"standard": {"url": URL, "version": "v2"}}))
+
+    def test_a_stamp_of_another_line_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v4", "stamp": "v3.2"})
+        self.assertIn("not a stamp of v4", str(e.exception))
+
+    def test_a_stamp_pointer_carries_no_stamp_key(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v4.1", "stamp": "v4.1"})
+        self.assertIn("is a stamp itself", str(e.exception))
+
+    def test_a_frozen_version_records_no_stamp(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            architecture.standard_in_doc({"standard": {"url": URL, "version": "v1", "stamp": "v1.1"}}, "tehas.toml")
+        self.assertIn("frozen line", str(e.exception))
+
+    def test_the_checks_run_at_the_recorded_stamp(self):
+        class Tree:
+            def __init__(self, files):
+                self.files = files
+
+            def read(self, path):
+                return self.files.get(path)
+
+            def where(self, path):
+                return path
+
+        text = f'[standard]\nurl = "{URL}"\nversion = "v4"\nstamp = "v4.2"\n'
+        p1, p2, p3 = self.knows_v4()
+        with p1, p2, p3:
+            level, doc = architecture.read_pointer(Tree({"tehas.toml": text}), False)
+        self.assertEqual(level, "v4.2")
+        self.assertEqual(doc["standard"]["version"], "v4")
+
+    def test_agents_names_the_line_the_pointer_names(self):
+        r = Repo()
+        r.write("AGENTS.md", agents("v4"))
+        self.assertEqual(architecture.agents_named(r.root, "v4.2", named="v4"), [])
+        r.write("AGENTS.md", agents("v4.2"))
+        self.assertEqual(architecture.agents_named(r.root, "v4.2", named="v4.2"), [])
+        self.assertTrue(architecture.agents_named(r.root, "v4.2", named="v4"))
+
+
+class TurnedLiving(unittest.TestCase):
+    """v2 turned living at its stamp v2.1 (ruled 2026-12-03, merged 2026-12-05): `version =
+    "v2"` with a stamp follows the line, with none it is the frozen v2 of
+    history, and no stamp below v2.1 exists."""
+
+    def in_doc(self, table):
+        return architecture.standard_in_doc({"standard": dict(table)}, "tehas.toml")
+
+    def test_the_v2_line_records_a_stamp_from_v2_1(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2", "stamp": "v2.1"}), "v2")
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2", "stamp": "v2.2"}), "v2")
+
+    def test_a_bare_v2_with_no_stamp_is_the_frozen_v2(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2"}), "v2")
+
+    def test_a_v2_stamp_below_v2_1_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v2", "stamp": "v2.0"})
+        self.assertIn("below v2's first stamp v2.1", str(e.exception))
+
+    def test_v3_is_a_line_from_v3_0(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v3", "stamp": "v3.0"}), "v3")
+
+    def test_the_living_set_is_v2_and_majors_from_v3(self):
+        self.assertEqual([v for v in ("v1", "v2", "v2.1", "v3", "v3.1", "v4", "v5.2") if architecture.living(v)],
+                         ["v2", "v2.1", "v3", "v3.1", "v4", "v5.2"])
+
+    def test_the_v2_line_runs_its_checks_at_the_recorded_stamp(self):
+        class Tree:
+            def __init__(self, files):
+                self.files = files
+
+            def read(self, path):
+                return self.files.get(path)
+
+            def where(self, path):
+                return path
+
+        text = f'[standard]\nurl = "{URL}"\nversion = "v2"\nstamp = "v2.1"\n'
+        level, doc = architecture.read_pointer(Tree({"tehas.toml": text}), False)
+        self.assertEqual(level, "v2.1")
+        self.assertEqual(doc["standard"]["version"], "v2")
 
 
 class Rules(unittest.TestCase):
@@ -1399,7 +1521,7 @@ class Required(unittest.TestCase):
         r = v3_repo(checks="")
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn("rs-escape (R12): required at v3, since it holds Rust, and architecture.toml has no such check", out)
+        self.assertIn("rs-escape (R12): required at v3.0, since it holds Rust, and architecture.toml has no such check", out)
 
     def test_only_what_applies_is_required(self):
         code, out = v3_repo().run()
@@ -1438,7 +1560,7 @@ class Required(unittest.TestCase):
         r = v3_repo(checks=check("rs-escape", "R4", "NEVER", ["src/**/*.rs"]))
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn('rs-escape (R4): this check is R12\'s at v3; write rule = "R12".', out)
+        self.assertIn('rs-escape (R4): this check is R12\'s at v3.0; write rule = "R12".', out)
 
     def test_a_report_does_not_stand_for_a_check(self):
         r = v3_repo(checks='\n[[report]]\nid = "rs-escape"\nrule = "R12"\nwhat = "x"\npattern = "allow"\nfiles = ["src/**"]\n')
@@ -1498,7 +1620,7 @@ class Plugin(unittest.TestCase):
         r = self.plugin(self.all_checks().replace('id = "plugin-provider"', 'id = "other"'))
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn("plugin-provider (R14): required at v3, since it is a plugin", out)
+        self.assertIn("plugin-provider (R14): required at v3.0, since it is a plugin", out)
 
     def test_other_rules_still_read_the_whole_plugin(self):
         r = self.plugin(self.all_checks() + check("dist-word", "R1", "createSignal", ["dist/**"], max=2, why="the build"))
@@ -2011,6 +2133,33 @@ class BaseLibraries(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertNotIn("| `routes`", out)
 
+    def test_a_base_at_the_v3_draft_lends_its_library_to_a_head_at_v3_0(self):
+        # tehas-standard#77: the base still writes the draft's bare
+        # `version = "v3"`, from before the line had stamps; the head takes
+        # v3.0. The base is read in its own form and lends its library.
+        lib = LIBRARY.format(pattern="/api/")
+        sums = {".tehas/checks/rust.toml": sha(lib)}
+        r = split_repo(extra=RS_ESCAPE)
+        r.write("AGENTS.md", agents("v3"))
+        draft = pinned_pointer("v2.1", sums).replace('version = "v2.1"', 'version = "v3"')
+        r.write(".tehas/tehas.toml", draft)
+        r.commit()
+        r.write(".tehas/tehas.toml", pinned_pointer("v3.0", sums))
+        r.write("AGENTS.md", agents("v3.0"))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 | 1 | 1 | 1 | holds |", out)
+
+    def test_a_follower_that_still_vendors_its_library_is_refused(self):
+        lib = LIBRARY.format(pattern="/api/")
+        r = split_repo(extra=RS_ESCAPE)
+        r.write("AGENTS.md", agents("v3"))
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)})
+                .replace('version = "v2.1"', 'version = "v3"'))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("follows the line, whose libraries are read at each run", out)
+
     def test_config_given_by_name_keeps_the_refusal_and_finds_the_base(self):
         r = base_repo()
         r.commit()
@@ -2053,6 +2202,167 @@ class BaseLibraries(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn(".tehas/checks/rust.toml: changed in the work tree", out)
 
+
+
+def line_standard(pattern="/api/", binding=None):
+    """A standard with the v3 line stamped once: `v3/checks/rust.toml`, the
+    date tag 2026-12-05 naming v3.2, and the head `v3` naming that tag."""
+    s = Repo()
+    lib = LIBRARY.format(pattern=pattern) + (f'binding = "{binding}"\n' if binding else "")
+    s.write("v3/checks/rust.toml", lib)
+    s.write("v3/coding.md", "# Coding standard v3\n")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "architecture.py"), encoding="utf-8") as f:
+        s.write("tools/architecture.py", f.read())
+    s.commit()
+    stamp(s, "2026-12-05", "v3.2")
+    return s
+
+
+def stamp(s, tag, version):
+    """A date stamp of the v3 line, and the head moved onto it."""
+    s.git("tag", "-a", "-m", f"tehas-standard {version}\n\nNotes.\n", tag)
+    s.git("tag", "-f", "-a", "-m", f"tehas-standard v3 head at {tag}\n", "v3")
+
+
+FOLLOWER = f'[standard]\nurl = "{URL}"\nversion = "v3"\n\n[checks]\nprofiles = ["rust"]\n'
+
+
+def follower_repo():
+    """split_repo at v3 following the line: no vendored library."""
+    r = split_repo(extra=RS_ESCAPE)
+    r.git("rm", "-qf", ".tehas/checks/rust.toml")
+    r.write(".tehas/tehas.toml", FOLLOWER)
+    r.write("AGENTS.md", agents("v3"))
+    return r
+
+
+class Following(unittest.TestCase):
+    """`version = "v3"` follows the line: each run reads the libraries of
+    the line's latest stamp. `stamp = "<date tag>"` freezes (owner,
+    2026-12-05)."""
+
+    def setUp(self):
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": cache.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def run_from(self, r, s, *args):
+        with mock.patch.dict(os.environ, {architecture.FROM_ENV: s.root if s else "/nonexistent/standard"}):
+            return r.run(*args)
+
+    def test_a_follower_reads_the_latest_stamps_library(self):
+        s, r = line_standard(), follower_repo()
+        code, out = self.run_from(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v3 resolved to 2026-12-05", out)
+        self.assertIn("| `routes` | R1 |  | 1 | 1 | holds |", out)
+
+    def test_a_new_stamp_reaches_the_follower_at_its_next_run(self):
+        s, r = line_standard(), follower_repo()
+        self.assertEqual(self.run_from(r, s)[0], 0)
+        s.write("v3/checks/rust.toml", LIBRARY.format(pattern="/api/[ab]"))
+        s.commit()
+        stamp(s, "2026-12-06", "v3.3")
+        code, out = self.run_from(r, s)
+        self.assertEqual(code, 1, out)
+        self.assertIn("v3 resolved to 2026-12-06", out)
+        self.assertIn("routes (R1): 0 places, fewer than 1", out)
+
+    def test_a_check_with_a_later_binding_day_warns_first(self):
+        s, r = line_standard(pattern="/api/[ab]", binding="2999-01-01"), follower_repo()
+        code, out = self.run_from(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertIn("binds from 2999-01-01", out)
+
+    def test_a_check_past_its_binding_day_fails(self):
+        s, r = line_standard(pattern="/api/[ab]", binding="2000-01-01"), follower_repo()
+        code, out = self.run_from(r, s)
+        self.assertEqual(code, 1, out)
+        self.assertIn("routes (R1): 0 places, fewer than 1", out)
+
+    def test_a_repository_check_may_not_set_binding(self):
+        s, r = line_standard(), follower_repo()
+        r.write(".tehas/architecture.toml", SPLIT.format(extra=RS_ESCAPE).replace(
+            'id = "rs-escape"', 'id = "rs-escape"\nbinding = "2999-01-01"'))
+        code, out = self.run_from(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("binding is a library's key", out)
+
+    def test_offline_the_last_resolution_is_used_and_said(self):
+        s, r = line_standard(), follower_repo()
+        self.assertEqual(self.run_from(r, s)[0], 0)
+        with mock.patch.dict(os.environ, {architecture.FROM_ENV: s.root}):
+            os.rename(s.root, s.root + ".away")
+            try:
+                code, out = r.run()
+            finally:
+                os.rename(s.root + ".away", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("could not be reached", out)
+
+    def test_with_no_network_and_no_cache_the_run_stops(self):
+        r = follower_repo()
+        code, out = self.run_from(r, None)
+        self.assertEqual(code, 2, out)
+        self.assertIn("cannot read the line's head", out)
+
+    def test_a_date_stamp_freezes_with_vendored_libraries_offline(self):
+        r = split_repo(extra=RS_ESCAPE)
+        lib = LIBRARY.format(pattern="/api/")
+        r.write(".tehas/tehas.toml", FOLLOWER.replace('version = "v3"\n', 'version = "v3"\nstamp = "2026-12-05"\n')
+                + f'\n[sha256]\n".tehas/checks/rust.toml" = "{sha(lib)}"\n')
+        r.write("AGENTS.md", agents("v3"))
+        code, out = self.run_from(r, None)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v3 frozen at 2026-12-05", out)
+
+    def test_a_stamp_that_is_neither_a_date_nor_the_lines_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            architecture.standard_in_doc({"standard": {"url": URL, "version": "v3", "stamp": "2026-13-01"}}, "t")
+        self.assertIn("not a stamp of v3", str(e.exception))
+
+    def test_a_script_that_is_not_the_latest_stamps_is_noted(self):
+        s, r = line_standard(), follower_repo()
+        r.write("scripts/architecture.py", "# an older copy\n")
+        r.write(".tehas/tehas.toml", FOLLOWER + f'\n[sha256]\n"scripts/architecture.py" = "{sha("# an older copy\n")}"\n')
+        _, out = self.run_from(r, s)  # the fake script also makes py-escape required; the note is what counts
+        self.assertIn("is not the script of v3's latest stamp (2026-12-05)", out)
+
+
+class FollowingUpward(unittest.TestCase):
+    """Adopted versions only go up, within a line too: following the line
+    is never a downgrade from one of its stamps, and a date stamp is no
+    earlier than the base's."""
+
+    def base_and_head(self, base_table, head_table):
+        r = Repo()
+        r.write(".tehas/tehas.toml", f'[standard]\nurl = "{URL}"\n' + base_table)
+        r.commit()
+        base = architecture.Commit(r.root, "main")
+        head_doc = {"standard": architecture.tomllib.loads(f'url = "{URL}"\n' + head_table)}
+        found = architecture.standard_in_doc(head_doc, "head")
+        return base, found, head_doc
+
+    def test_a_named_stamp_to_the_follower_is_no_downgrade(self):
+        base, found, doc = self.base_and_head('version = "v3.1"\n', 'version = "v3"\n')
+        self.assertEqual(architecture.no_downgrade(base, found, None, doc), [])
+
+    def test_the_follower_to_a_date_stamp_is_no_downgrade(self):
+        base, found, doc = self.base_and_head('version = "v3"\n', 'version = "v3"\nstamp = "2026-12-05"\n')
+        self.assertEqual(architecture.no_downgrade(base, found, None, doc), [])
+
+    def test_an_earlier_date_stamp_is_a_downgrade(self):
+        base, found, doc = self.base_and_head('version = "v3"\nstamp = "2026-12-06"\n',
+                                              'version = "v3"\nstamp = "2026-12-05"\n')
+        with self.assertRaises(architecture.ConfigError):
+            architecture.no_downgrade(base, found, None, doc)
+
+    def test_a_later_same_day_stamp_is_no_downgrade(self):
+        base, found, doc = self.base_and_head('version = "v3"\nstamp = "2026-12-05.2"\n',
+                                              'version = "v3"\nstamp = "2026-12-05.10"\n')
+        self.assertEqual(architecture.no_downgrade(base, found, None, doc), [])
 
 if __name__ == "__main__":
     unittest.main()
