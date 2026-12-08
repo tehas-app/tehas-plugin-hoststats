@@ -1,4 +1,4 @@
-# Releases the plugin after check passes on main (tehas-standard v3, plugin
+# Releases the plugin after check passes on main (tehas-standard std4, plugin
 # standard §3a): bin/tag works out the version from the commits' Release:
 # trailers, runs bin/validate and makes the annotated tag, and this job
 # pushes it. Then, from that tagged commit, it builds dist/ once, packs the

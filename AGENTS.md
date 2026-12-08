@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository follows tehas-standard v3 (`.tehas/tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/v3/v3
+This repository follows tehas-standard std4 (`.tehas/tehas.toml`): https://github.com/tehas-app/tehas-standard/tree/std4/std4
 
 <!-- opening -->
 This repository is the tehas plugin `hoststats`. It started from the example plugin (tehas-app/tehas-plugin-example); its parts are this plugin's own now.
@@ -23,7 +23,7 @@ manifest entry, its grant and its tests.
 
 ## Architecture
 
-The rules of tehas-standard v3 in short, then the departures this
+The rules of tehas-standard std4 in short, then the departures this
 repository takes. `docs/architecture.md` has the knowledge map, the ports,
 the departures with their reasons and the grades; `docs/adr/` the
 decisions; `docs/architecture-review.md` the questions each pull request
@@ -104,7 +104,7 @@ section 8.
 - **D7, R12.** The shell and tooling escape counts are filed under R4,
   since in a plugin R12's checks read `src/` only.
 - **D9.** Only the `architecture` job installs nothing; it fetches only the
-  standard's latest v3 stamp. The others
+  standard's latest std4 stamp. The others
   install their pinned tools from the npm registry by lockfile, and
   `check` also installs the Chromium build its locked Playwright names.
 
