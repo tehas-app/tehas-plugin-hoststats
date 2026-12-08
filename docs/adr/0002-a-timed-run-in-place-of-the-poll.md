@@ -5,7 +5,9 @@ date: 2026-11-30
 
 # A timed run each minute takes the place of the view's poll
 
-Explanation: a decision record (MADR 4.0).
+Kind: explanation
+
+A decision record (MADR 4.0).
 
 ## Context and Problem Statement
 

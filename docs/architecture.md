@@ -1,9 +1,10 @@
 # The architecture of hoststats
 
-Explanation: the repository's architecture description, after arc42
-(tehas-standard v3, repository conventions section 2.1). Sections 2, 4, 6,
-7, 11 and 12 are left out; section 11 would list counts above zero, and
-there are none.
+Kind: explanation
+
+The repository's architecture description, after arc42 (tehas-standard
+std4, repository conventions section 2.1). Sections 2, 4, 6, 7, 11 and 12
+are left out; section 11 would list counts above zero, and there are none.
 
 ## 1. Introduction and goals
 
@@ -28,10 +29,10 @@ Quality goals:
 ## 3. Context and scope
 
 hoststats has no external API of its own: no CLI, no HTTP route, no file
-format another part reads, no public item (contracts v3 C1). It has no
+format another part reads, no public item (contracts std4 C1). It has no
 `docs/contract.md`, no `api/` and no surface step. Its manifest `actions`
 and its `/out/host.json` are read only by its own view; whether a plugin's
-actions and outputs count as an external API, v3 does not say (an open
+actions and outputs count as an external API, std4 does not say (an open
 question to the standard).
 
 It reads two surfaces tehas owns:
@@ -95,18 +96,18 @@ that holds it there (counts from `.tehas/architecture.toml`).
 
 ### 8.1 Departures
 
-Each departure from a v3 rule, with its reason and what ends it.
+Each departure from a rule of the standard, with its reason and what ends it.
 
 | | Rule | Departure | Reason | Ends when |
 | --- | --- | --- | --- | --- |
-| D1 | R1 | `/out/host.json`, `refresh` and the refresh answer's shape are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other, and `tests/agreement.test.ts` fails when the two disagree on any of the three (a mutant of either side is caught) | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard v3 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
+| D1 | R1 | `/out/host.json`, `refresh` and the refresh answer's shape are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other, and `tests/agreement.test.ts` fails when the two disagree on any of the three (a mutant of either side is caught) | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard std4 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
 | D2 | R11, R15 | the view defines its own element (`src/view/element.ts`) instead of the kit's `island()`, talks on its own port module (`src/view/source.ts`) instead of the kit's `feed.js` and `press.js`, and keeps its own tokens (`src/view/theme.css`) instead of `kit.css` and the `tehas-` properties; the prototype draws without the kit | tehas does not offer its kit to plugin views yet | tehas-factory#3305 ships the kit to plugin views |
 | D3 | R12, A1, A2 | the host's functions are typed by tehas's generated `tehas.d.ts` (`types/tehas.d.ts`, vendored unchanged), but the run's `Ctx` is declared in `src/driver/host.ts`, and the driver exports `run(ctx)` taking the object, as floating spec part 1 says, not the world's `driver` export, which carries the context as JSON text; there is no `solid.d.ts` or `kit.d.ts` from the host, so the view types against `@solidjs/web` at the kit's version | tehas publishes no schema of the run's context and no engine glue yet, and does not offer its kit to plugin views | tehas-factory#3297 for the context and the export, #3305 for the kit's types |
 | D4 | R13 | the models' and the driver's tests run in Node on the stub (`bin/test`), not as `dist/test/` in the engine | `tehas plugin test` does not exist yet | tehas-factory#3297 |
 | D5 | R14, plugin standard sections 4 and 13 | the manifest is checked against a copy of the schema (`schema/manifest.schema.json`), not the host's `api/` schema, and the `plugin` job's `tehas plugin check` is a placeholder that does not fail | tehas does not publish the schema or the command yet | tehas-factory#3301 and #3297 |
 | D6 | A5 | no end-to-end run against a real or fixture host before a tag; only the simulator | no tehas release runs `"plugin": 2` plugins yet | a tehas release runs plugin v2 |
-| D7 | R12 | the shell escape count (`sh-escape`, on `bin/*`) and the TypeScript escape count of the tooling outside `src/` (`tools-ts-escape`) are filed under R4 | in a plugin the v3 script reads R12's checks in `src/` only, where there is no shell and no tooling, so under R12 these counts would be lost | the standard says how a plugin counts its tooling |
-| D9 | repository conventions section 3 | only the `architecture` job installs nothing, and it fetches only the standard's latest v3 stamp (repository conventions section 1.3). `types`, `plugin`, `check` and `oracle` run `npm ci`, which installs the pinned tools from the npm registry by lockfile, and `check` also installs the Chromium build its locked Playwright names, with that browser's system libraries. Nothing else is fetched | a JavaScript plugin's compiler, linter, test runner and browser are packages; with no install there is nothing to type check, build or test | the standard says how a JavaScript plugin installs its tools, or the runner image carries them |
+| D7 | R12 | the shell escape count (`sh-escape`, on `bin/*`) and the TypeScript escape count of the tooling outside `src/` (`tools-ts-escape`) are filed under R4 | in a plugin the script reads R12's checks in `src/` only, where there is no shell and no tooling, so under R12 these counts would be lost | the standard says how a plugin counts its tooling |
+| D9 | repository conventions section 3 | only the `architecture` job installs nothing, and it fetches only the standard's latest std4 stamp (repository conventions section 1.3). `types`, `plugin`, `check` and `oracle` run `npm ci`, which installs the pinned tools from the npm registry by lockfile, and `check` also installs the Chromium build its locked Playwright names, with that browser's system libraries. Nothing else is fetched | a JavaScript plugin's compiler, linter, test runner and browser are packages; with no install there is nothing to type check, build or test | the standard says how a JavaScript plugin installs its tools, or the runner image carries them |
 
 ### 8.2 Fail closed
 
@@ -124,7 +125,7 @@ and an answer that is not a refresh answer, and says so.
 
 ## 10. Quality requirements
 
-The grades, appended, never rewritten (repository conventions v3 section 6).
+The grades, appended, never rewritten (repository conventions section 6).
 Each band names its evidence.
 
 ### 2026-12-04, at adoption of v3 (proposed by the author; to be scored by someone who sees only the code and the rubric, and confirmed by a person)
@@ -151,3 +152,10 @@ Pass lines: **adopting** (every rule at `partial` or better, the
 architecture test in CI, the knowledge map written). Not yet
 **conformant**: R1, R4, R11, R12, R13, R14 and R15 are below `met`; R11 to
 R15 wait on tehas-factory#3297, #3301 and #3305.
+
+### 2026-12-08, at the std4 line (no grade stands yet)
+
+The std4 line adds R16 (coding standard std4 section 4) and asks the
+proofs question in review (repository conventions section 5). The table
+above grades R1 to R15 at the v3 adoption and stands as it was. No std4
+grade stands yet; a grading round is pending.

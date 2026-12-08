@@ -1,8 +1,10 @@
 # Architecture grading rubric
 
-Reference: the grading rubric of tehas-standard v3, copied from
-[v3/repository.md](https://github.com/tehas-app/tehas-standard/blob/v3/v3/repository.md)
-section 6, at the stamp `2026-12-05.3` (v3.2). Take it again when a
+Kind: reference
+
+The grading rubric of tehas-standard std4, copied from
+[std4/repository.md](https://github.com/tehas-app/tehas-standard/blob/2026-12-08/std4/repository.md)
+section 6, at the stamp `2026-12-08` (std4.3). Take it again when a
 later stamp changes the section. The grades are in
 [architecture.md](architecture.md), section 10.
 
@@ -33,4 +35,3 @@ the grade. Each band names its evidence: a count, a file and line, a test.
 **Release gates.** A part's first release and a major are not tagged below
 conformant unless the owner says so and the departure is written. A minor
 may be tagged at any grade, but no band may fall below the last grade's.
-
