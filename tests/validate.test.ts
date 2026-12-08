@@ -473,22 +473,26 @@ test("a view shown with no grant for it", () => {
 
 test("a bad .tehas/tehas.toml", () => {
   assert.deepEqual(
-    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v9"').replace('typescript = "7.x"', 'typescript = "5.x"'))),
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "std4"', 'version = "v9"').replace('typescript = "7.x"', 'typescript = "5.x"'))),
     [
-      '.tehas/tehas.toml: standard.version: is "v9"; write version = "v3" (a plugin of ours follows v3 or a minor of it)',
+      '.tehas/tehas.toml: standard.version: is "v9"; write version = "std4" (a plugin follows std4 or v3, or a stamp)',
       '.tehas/tehas.toml: platform.typescript: is "5.x"; write typescript = "7.x"',
       '.tehas/tehas.toml: platform.typescript: is not declared; write typescript = "7.x" under [platform]',
     ],
   );
 });
 
-test("a .tehas/tehas.toml that goes back to v2, and one at a minor of v3", () => {
+test("a .tehas/tehas.toml that goes back to v2, and ones at a minor of v3 and a stamp of std4", () => {
   assert.deepEqual(
-    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v2"'))),
-    ['.tehas/tehas.toml: standard.version: is "v2"; write version = "v3" (a plugin of ours follows v3 or a minor of it)'],
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "std4"', 'version = "v2"'))),
+    ['.tehas/tehas.toml: standard.version: is "v2"; write version = "std4" (a plugin follows std4 or v3, or a stamp)'],
   );
   assert.deepEqual(
-    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "v3"', 'version = "v3.1"'))),
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "std4"', 'version = "v3.1"'))),
+    [],
+  );
+  assert.deepEqual(
+    after((d) => edit(d, ".tehas/tehas.toml", (s) => s.replace('version = "std4"', 'version = "std4.3"'))),
     [],
   );
 });

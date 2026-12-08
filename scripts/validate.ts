@@ -479,8 +479,8 @@ export function check(root: string): Problem[] {
     const st = toml.standard ?? {};
     if (st.url !== "https://github.com/tehas-app/tehas-standard")
       add(".tehas/tehas.toml", "standard.url", `is ${JSON.stringify(st.url)}`, 'write url = "https://github.com/tehas-app/tehas-standard"');
-    if (typeof st.version !== "string" || !/^v3(\.[1-9][0-9]*)?$/.test(st.version))
-      add(".tehas/tehas.toml", "standard.version", `is ${JSON.stringify(st.version)}`, 'write version = "v3" (a plugin of ours follows v3 or a minor of it)');
+    if (typeof st.version !== "string" || !/^(v3(\.[1-9][0-9]*)?|std4(\.(0|[1-9][0-9]*))?)$/.test(st.version))
+      add(".tehas/tehas.toml", "standard.version", `is ${JSON.stringify(st.version)}`, 'write version = "std4" (a plugin follows std4 or v3, or a stamp)');
     const allowed: Record<string, string> = { typescript: "7.x", rust: "1.x" };
     for (const [k, v] of Object.entries(toml.platform ?? {})) {
       if (!(k in allowed)) add(".tehas/tehas.toml", `platform.${k}`, "is not a known toolchain", `remove it; known are ${Object.keys(allowed).join(", ")}`);
