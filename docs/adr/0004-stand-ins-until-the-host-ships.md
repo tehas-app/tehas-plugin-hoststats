@@ -5,7 +5,9 @@ date: 2026-12-04
 
 # Stand-ins for the host's types, schemas, checks and kit until tehas ships them
 
-Explanation: a decision record (MADR 4.0).
+Kind: explanation
+
+A decision record (MADR 4.0).
 
 ## Context and Problem Statement
 

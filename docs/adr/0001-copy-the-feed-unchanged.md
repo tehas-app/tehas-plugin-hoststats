@@ -5,7 +5,9 @@ date: 2026-11-26
 
 # The run copies the host snapshot to /out byte for byte
 
-Explanation: a decision record (MADR 4.0).
+Kind: explanation
+
+A decision record (MADR 4.0).
 
 ## Context and Problem Statement
 

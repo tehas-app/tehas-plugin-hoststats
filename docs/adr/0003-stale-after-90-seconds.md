@@ -5,7 +5,9 @@ date: 2026-11-30
 
 # The view calls a snapshot stale after 90 seconds
 
-Explanation: a decision record (MADR 4.0).
+Kind: explanation
+
+A decision record (MADR 4.0).
 
 ## Context and Problem Statement
 
