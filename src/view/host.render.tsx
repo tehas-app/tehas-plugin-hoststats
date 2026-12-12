@@ -154,7 +154,7 @@ function Host(props: { seen: () => Seen; press: () => void }) {
           <UnitsTable view={view} />
         </div>
       </section>
-      <button type="button" id="host-refresh" onClick={props.press}>
+      <button type="button" id="host-refresh" onClick={() => props.press()}>
         Refresh
       </button>{" "}
       <p class="host-none" id="host-status">

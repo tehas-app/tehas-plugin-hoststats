@@ -12,8 +12,8 @@ export const STALE_AFTER = 90; // past the gap between every:1m runs (60 to 81 s
 export const ROWS = 15; // the snapshot holds the busiest fifteen processes only
 export const UNITS = 30; // one factory has far fewer units; this bounds what a page draws
 
-/** The last run's copy of the snapshot, which the host pushes as output. */
-export const OUT = "/out/host.json";
+/** The last run's copy of the snapshot, which the host pushes as output, named under the run's out folder. */
+export const OUT = "host.json";
 /** The press that asks for the snapshot now (the manifest's `actions`). */
 export const REFRESH = "refresh";
 
