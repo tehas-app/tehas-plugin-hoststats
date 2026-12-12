@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Ported to the frozen 2.1 plugin API (tehas v2.1.0-beta.3). The manifest
+  pins spec 2.0.0-r14. The driver's `run` takes the context as JSON text
+  and returns the answer as JSON text; it reads only `trigger`, and a
+  word it does not know reads as unknown, so it no longer refuses a press
+  by action name. The view's refresh button uses an inline handler, which
+  the kit's Solid supports, reads the snapshot as `host.json` in the run's
+  output (the file the driver writes at the out folder), takes a null run
+  and ignores the `context` message. `types/tehas.d.ts` is the beta.3 file.
+  Runtime behaviour is not proven: beta.3 ships no operator.
 - Release packages (tehas-standard v3, plugin standard §3a). `dist/` is
   no longer committed: it is in `.gitignore`, and `bin/validate` and
   check.yml refuse a tracked `dist/`. `bin/pack <version>` packs the

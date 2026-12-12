@@ -14,6 +14,7 @@ import { beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Answer, FEED, OUT, REFRESH } from "#dist/driver/host.js";
 import { run } from "#dist/driver/main.js";
+import { drive } from "../sim/drive.ts";
 import { stand } from "../sim/stub/state.ts";
 
 // Tests run from build/js/tests/, three levels under the repository root.
@@ -29,7 +30,7 @@ beforeEach(() => stand.reset());
 
 test("a run copies the snapshot to /out byte for byte", () => {
   putFeed(FIXTURE);
-  run({ trigger: "once" });
+  drive(run, { trigger: "once" });
   const got = outBytes();
   assert.ok(got, "the run wrote nothing");
   assert.deepEqual([...got], [...FIXTURE]);
@@ -37,7 +38,7 @@ test("a run copies the snapshot to /out byte for byte", () => {
 
 test("the golden: what the run wrote hashes to the fixture's hash", async () => {
   putFeed(FIXTURE);
-  run({ trigger: "once" });
+  drive(run, { trigger: "once" });
   const got = outBytes();
   assert.ok(got, "the run wrote nothing");
   const digest = await crypto.subtle.digest("SHA-256", got as unknown as ArrayBuffer);
@@ -47,16 +48,16 @@ test("the golden: what the run wrote hashes to the fixture's hash", async () => 
 
 test("the refresh press answers the copy, with its size", () => {
   putFeed(FIXTURE);
-  const answer = run({ trigger: "press", action: REFRESH });
+  const answer = drive(run, { trigger: "press" });
   assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
   assert.equal(stand.files.size, 2, "a press writes /out and nothing else");
 });
 
 test("every trigger copies: the press answers, the others write quietly", () => {
   putFeed(FIXTURE);
-  for (const ctx of [{}, { trigger: "once" }, { trigger: "clock" }, { trigger: "press", action: REFRESH }]) {
+  for (const ctx of [{ trigger: "banana" }, { trigger: "once" }, { trigger: "clock" }, { trigger: "press" }]) {
     stand.files.delete(OUT);
-    const answer = run(ctx);
+    const answer = drive(run, ctx);
     assert.equal(answer.state, "ok", `trigger ${String(ctx.trigger)} did not copy`);
     assert.ok(outBytes(), `trigger ${String(ctx.trigger)} wrote no /out file`);
   }
@@ -65,7 +66,7 @@ test("every trigger copies: the press answers, the others write quietly", () => 
 // The read is granted by the manifest itself: these tests set no
 // stand.asks, so the stub takes the grants from tehas-plugin.json.
 test("no feed is a failed answer with its reason, and no /out file", () => {
-  const answer = run({ trigger: "press", action: REFRESH });
+  const answer = drive(run, { trigger: "press" });
   assert.equal(answer.state, "failed");
   const why = (answer as { why: string }).why;
   assert.match(why, /feed is unreadable/);
@@ -78,7 +79,7 @@ test("no feed is a failed answer with its reason, and no /out file", () => {
 test("an ungranted read fails with the grant it needs, and writes no /out", () => {
   putFeed(FIXTURE);
   stand.asks = [];
-  const answer = run({ trigger: "press", action: REFRESH });
+  const answer = drive(run, { trigger: "press" });
   assert.equal(answer.state, "failed");
   const why = (answer as { why: string }).why;
   assert.match(why, new RegExp(`not-granted: ${FEED} needs feed:host`));
@@ -88,7 +89,7 @@ test("an ungranted read fails with the grant it needs, and writes no /out", () =
 test("an unwritable /out is a failed answer with its reason, not a crash", () => {
   putFeed(FIXTURE);
   stand.refuseWrites = "test-error: quota";
-  const answer = run({ trigger: "press", action: REFRESH });
+  const answer = drive(run, { trigger: "press" });
   assert.equal(answer.state, "failed");
   assert.match((answer as { why: string }).why, /output is unwritable: refused: test-error: quota/);
 });
@@ -99,25 +100,47 @@ test("an unwritable /out is a failed answer with its reason, not a crash", () =>
 test("a host error's case and text reach the answer and the log", () => {
   putFeed(FIXTURE);
   stand.asks = [];
-  const answer = run({ trigger: "press", action: REFRESH });
+  const answer = drive(run, { trigger: "press" });
   assert.deepEqual(answer, { state: "failed", why: `the feed is unreadable: not-granted: ${FEED} needs feed:host` });
   assert.deepEqual(stand.logs, [`refresh: ${FEED} unreadable: not-granted: ${FEED} needs feed:host`]);
   stand.reset();
   putFeed(FIXTURE);
   stand.refuseWrites = "test-error: quota";
-  assert.deepEqual(run({ trigger: "clock" }), { state: "failed", why: "the output is unwritable: refused: test-error: quota" });
+  assert.deepEqual(drive(run, { trigger: "clock" }), { state: "failed", why: "the output is unwritable: refused: test-error: quota" });
   assert.deepEqual(stand.logs, [`clock: ${OUT} unwritable: refused: test-error: quota`]);
 });
 
-test("the press of another action is refused by name, as a throw", () => {
+test("a trigger word the driver does not know reads as unknown, and logs as the refresh", () => {
   putFeed(FIXTURE);
-  assert.throws(() => run({ trigger: "press", action: "erase" }), /no action erase/);
-  assert.throws(() => run({ trigger: "press" }), /no action undefined/);
+  assert.deepEqual(drive(run, { trigger: "banana" }), { state: "ok", bytes: FIXTURE.length });
+  assert.deepEqual(stand.logs, [`${REFRESH}: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
+});
+
+test("a context with no trigger copies as the refresh, and answers", () => {
+  putFeed(FIXTURE);
+  const answer = JSON.parse(run("{}")) as Answer;
+  assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
+  assert.deepEqual([...(outBytes() ?? [])], [...FIXTURE]);
+  assert.deepEqual(stand.logs, [`${REFRESH}: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
+});
+
+test("the context goes in as JSON text and the answer comes out as JSON text", () => {
+  putFeed(FIXTURE);
+  const raw = run('{"trigger":"press"}');
+  assert.equal(typeof raw, "string");
+  assert.equal(raw, JSON.stringify({ state: "ok", bytes: FIXTURE.length }));
+  assert.throws(() => run("not json"), SyntaxError);
+});
+
+test("an action name or arguments in the context are never read", () => {
+  putFeed(FIXTURE);
+  const answer = JSON.parse(run('{"trigger":"press","action":"erase","args":{"x":1}}')) as Answer;
+  assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
 });
 
 test("the run says what it copied, once, on the log", () => {
   putFeed(FIXTURE);
-  run({ trigger: "once" });
+  drive(run, { trigger: "once" });
   assert.equal(stand.logs.length, 1);
   assert.equal(stand.logs[0], `refresh: copied ${FIXTURE.length} byte(s) to ${OUT}`);
 });
@@ -125,7 +148,7 @@ test("the run says what it copied, once, on the log", () => {
 test("a timed run copies once, however many dues it stands for, and logs as the clock's", () => {
   putFeed(FIXTURE);
   const clock = { word: "every:1m", due: "2000-01-01T00:03:00Z", local: "2000-01-01T00:03", zone: "UTC", missed: 3 };
-  const answer = run({ trigger: "clock", clock });
+  const answer = drive(run, { trigger: "clock", clock });
   assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
   assert.deepEqual([...(outBytes() ?? [])], [...FIXTURE]);
   assert.deepEqual(stand.logs, [`clock: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
@@ -133,11 +156,11 @@ test("a timed run copies once, however many dues it stands for, and logs as the 
 
 test("the answer is one shape: ok with a byte count, failed with a why", () => {
   putFeed(new TextEncoder().encode('{"host":{}}'));
-  const good = run({ trigger: "once" }) as Extract<Answer, { state: "ok" }>;
+  const good = drive(run, { trigger: "once" }) as Extract<Answer, { state: "ok" }>;
   assert.deepEqual(Object.keys(good).sort(), ["bytes", "state"]);
   assert.equal(typeof good.bytes, "number");
   stand.files.delete(FEED);
-  const gone = run({ trigger: "press", action: REFRESH }) as Extract<Answer, { state: "failed" }>;
+  const gone = drive(run, { trigger: "press" }) as Extract<Answer, { state: "failed" }>;
   assert.deepEqual(Object.keys(gone).sort(), ["state", "why"]);
   assert.equal(typeof gone.why, "string");
 });

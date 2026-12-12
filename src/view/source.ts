@@ -16,11 +16,11 @@
 export const V = 1;
 
 export type Read<T> = { state: "ok"; value: T } | { state: "failed"; why: string };
-/** The last run's output: each /out path to its text. */
+/** The last run's output: each file, by its name under the run's out folder, to its text. */
 export type Files = Readonly<Record<string, string>>;
 
 type HostMessage =
-  | { type: "output"; v: number; run: { id: string; at: string }; files: Record<string, string>; next?: string }
+  | { type: "output"; v: number; run: { id: string; at: string } | null; files: Record<string, string>; next?: string }
   | { type: "answer"; v: number; nonce: string; result?: unknown; error?: { code: string; text: string }; next?: string }
   | { type: "error"; v: number; code: string; text: string };
 

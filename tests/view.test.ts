@@ -156,11 +156,19 @@ test("a failed output (the host cannot reach the plugin) shows the reason", asyn
   });
 });
 
-test("no /out/host.json is the 1.x no-reading sentence, and the panel stays hidden", async () => {
+test("no host.json is the 1.x no-reading sentence, and the panel stays hidden", async () => {
   await withView(browser, { output: { files: {} } }, async (view, errors) => {
     await mounted(view);
     assert.equal(await view.textContent("#host-none"), NO_READING_TEXT);
     assert.equal(await view.$eval("#host", (el) => (el as HTMLElement).hidden), true);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("an output with no run yet, after a context message, still draws the snapshot", async () => {
+  await withView(browser, { ...drawn, noRun: true }, async (view, errors) => {
+    await view.waitForSelector("#host:not([hidden])");
+    assert.equal(await view.textContent("#host-rows tr th"), "agent");
     assert.deepEqual(errors, []);
   });
 });

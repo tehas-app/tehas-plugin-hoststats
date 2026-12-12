@@ -10,7 +10,7 @@
 // the page; the v2 view is served from dist/, so the snapshot is what the
 // run writes now, and it is written byte for byte as the feed gave it.
 import { fs, log } from "tehas";
-import { type Answer, type Ctx, FEED, failed, OUT, ok, source, unknownPress } from "./host.js";
+import { type Answer, type Ctx, FEED, failed, OUT, ok, source } from "./host.js";
 
 /**
  * Why a call failed. A host function throws the WIT's error as the payload
@@ -46,9 +46,12 @@ function copy(by: string): Answer {
   return ok(bytes.length);
 }
 
-/** Runs once. `ctx` is what /run/context.json carried in 1.x, with the trigger. */
-export function run(ctx: Ctx): Answer {
-  const why = unknownPress(ctx);
-  if (why !== null) throw new Error(why);
-  return copy(source(ctx));
+/**
+ * Runs once. The host passes the context as JSON text (api/plugin-ctx.schema.json)
+ * and takes the answer back as JSON text. Every trigger copies the snapshot, so a
+ * trigger word this driver does not know reads as unknown and copies too.
+ */
+export function run(raw: string): string {
+  const ctx = JSON.parse(raw) as Ctx;
+  return JSON.stringify(copy(source(ctx)));
 }

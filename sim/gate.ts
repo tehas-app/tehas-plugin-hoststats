@@ -8,7 +8,7 @@
 //   origin, and its page gets an inline import map for `solid-js` and
 //   `@solidjs/web`, pointed at the kit's Solid release from node_modules.
 // - On each frame load the stub host transfers one MessageChannel port, and
-//   answers on it only (part 6.3): `output` on `ready`, `answer` to a
+//   answers on it only (part 6.3): `context` then `output` on `ready`, `answer` to a
 //   `press`, each with the `next` single-use nonce it issues; `error` for a
 //   message past a limit (`too-large`, `too-many`), a press in flight
 //   (`busy`), a nonce it did not issue or saw before (`nonce`), or a plugin
@@ -47,6 +47,8 @@ export interface HostError {
 export interface Plan {
   /** The last run's output files, or the error the host sends instead. */
   output: { files: Record<string, string> } | { error: HostError };
+  /** The host has no run yet: the output's run is null, as the schema allows. */
+  noRun?: boolean;
   /** The answer to the view's press: its result, or a refusal. */
   answer?: { result: unknown } | { error: HostError };
   /** How long each answer takes. */
@@ -83,7 +85,13 @@ frame.addEventListener("load", () => {
     if (JSON.stringify(m ?? null).length > 65536) return refuse("too-large", "a message is at most 64 KiB");
     if (!m || m.v !== 1) return refuse("dropped", "not a message of channel v1");
     if (m.type === "ready") {
-      later(() => send("error" in plan.output ? { type: "error", ...plan.output.error } : { type: "output", run: { id: "test-run-1", at: "2000-01-01T00:00:00.000Z" }, files: plan.output.files, next: nonce() }));
+      later(() => {
+        if ("error" in plan.output) return send({ type: "error", ...plan.output.error });
+        // The host element says what the view is first (api/plugin-view-context.schema.json), then pushes the output.
+        send({ type: "context", part: "hoststats", view: "host", theme: "light", locale: "en", protocol: 1, framed: "1.4.0" });
+        const run = plan.noRun ? null : { id: "test-run-1", at: "2000-01-01T00:00:00Z" };
+        send({ type: "output", run, files: plan.output.files, next: nonce() });
+      });
     } else if (m.type === "press") {
       if (inFlight) return refuse("busy", "a press is in flight");
       if (typeof m.nonce !== "string" || !issued.delete(m.nonce)) return refuse("nonce", "not a nonce this host issued, or used before");

@@ -1,6 +1,6 @@
 {
   "plugin": 2,
-  "spec": "2.0.0-r11",
+  "spec": "2.0.0-r14",
   "name": "hoststats",
   "label": "Host",
   "runtime": "starlingmonkey",
