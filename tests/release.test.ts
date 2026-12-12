@@ -182,7 +182,7 @@ test("tag: --dry-run changes nothing, then a ready plugin is tagged", { skip: ne
     const dry = sh(path.join(dir, "src", "view"), "../../bin/tag", ["--dry-run"]);
     assert.equal(dry.status, 0, dry.out + dry.err);
     assert.match(dry.out, /would tag v0\.1\.0 on [0-9a-f]+:/);
-    assert.match(dry.out, /Plugin spec 2\.0\.0-r11 \(tehas-plugin\.json "spec"\)\.\n\n- The first commit/);
+    assert.match(dry.out, /Plugin spec 2\.0\.0-r14 \(tehas-plugin\.json "spec"\)\.\n\n- The first commit/);
     assert.equal(git(dir, "tag", "-l"), "");
     const r = sh(dir, "bin/tag");
     assert.equal(lastLine(r.out), "tagged v0.1.0", r.out + r.err);
