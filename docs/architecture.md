@@ -63,7 +63,7 @@ flowchart LR
 | Module | What it knows |
 | --- | --- |
 | `src/driver/host.ts` | the driver's pure core: the feed's and the output's file names, the action's name, the answer's shape, whether a press is the refresh |
-| `src/driver/main.ts` | the one shell: every host call (`fs.read`, `fs.write`, `log`), driven by `run(ctx)` |
+| `src/driver/main.ts` | the one shell: every host call (`fs.read`, `fs.write`, `log`), driven by `run(raw)`, the context as JSON text in and the answer as JSON text out |
 | `src/view/source.ts` | the port: the handshake, the messages, the nonces |
 | `src/view/host.model.ts` | the view's pure model: the snapshot parsed into a `Reading`, the figures and lines the page draws |
 | `src/view/host.render.tsx` | the one drawing file, in Solid JSX |
@@ -77,7 +77,7 @@ that holds it there (counts from `.tehas/architecture.toml`).
 | Knowledge | Owner | Also known in | Check, count |
 | --- | --- | --- | --- |
 | The feed mount `/feed/host.json` | `src/driver/host.ts` | nowhere in `src/` | `feed-path`, 0 |
-| The output file `/out/host.json` | `src/driver/host.ts` | `src/view/host.model.ts` (departure D1) | `out-path`, 0 |
+| The output file `/out/host.json` (the view reads it as `host.json`, below the out folder) | `src/driver/host.ts` | `src/view/host.model.ts` (departure D1) | `out-path`, 0 |
 | The action's name `refresh` | `src/driver/host.ts` | `src/view/host.model.ts` (D1); `tehas-plugin.json` declares it | `refresh-action`, 0 |
 | The refresh answer's shape (`ok` with `bytes`, `failed` with `why`) | `src/driver/host.ts` (`Answer`, `ok`, `failed`) | `src/view/host.model.ts` (`RefreshAnswer`, `isRefreshAnswer`, D1) | `tests/agreement.test.ts`: the two types are one type, and the view takes every answer the driver gives and nothing else |
 | The host snapshot's shape | `src/view/host.model.ts` (`parse`) | `tests/fixtures/host.json`, the sample | `untyped`, 0 |
@@ -102,7 +102,7 @@ Each departure from a rule of the standard, with its reason and what ends it.
 | --- | --- | --- | --- | --- |
 | D1 | R1 | `/out/host.json`, `refresh` and the refresh answer's shape are written in two modules, the driver's core and the view's model; `out-path` and `refresh-action` allow both and no other, and `tests/agreement.test.ts` fails when the two disagree on any of the three (a mutant of either side is caught) | the driver and the view are built apart, and a view may import only its own `dist/view/` files (plugin standard std4 section 7), so they share no module | the build compiles one shared module into both outputs, or the host passes the output's name to the view |
 | D2 | R11, R15 | the view defines its own element (`src/view/element.ts`) instead of the kit's `island()`, talks on its own port module (`src/view/source.ts`) instead of the kit's `feed.js` and `press.js`, and keeps its own tokens (`src/view/theme.css`) instead of `kit.css` and the `tehas-` properties; the prototype draws without the kit | tehas does not offer its kit to plugin views yet | tehas-factory#3305 ships the kit to plugin views |
-| D3 | R12, A1, A2 | the host's functions are typed by tehas's generated `tehas.d.ts` (`types/tehas.d.ts`, vendored unchanged), but the run's `Ctx` is declared in `src/driver/host.ts`, and the driver exports `run(ctx)` taking the object, as floating spec part 1 says, not the world's `driver` export, which carries the context as JSON text; there is no `solid.d.ts` or `kit.d.ts` from the host, so the view types against `@solidjs/web` at the kit's version | tehas publishes no schema of the run's context and no engine glue yet, and does not offer its kit to plugin views | tehas-factory#3297 for the context and the export, #3305 for the kit's types |
+| D3 | R12, A1, A2 | the host's functions and the driver's export `run(ctx: string): string` are typed by tehas's generated `tehas.d.ts` (`types/tehas.d.ts`, vendored unchanged from the v2.1.0-beta.3 tree), but the context's shape, `Ctx`, is declared in `src/driver/host.ts` after `api/plugin-ctx.schema.json`, of which the driver reads only `trigger`; there is no `solid.d.ts` or `kit.d.ts` from the host, so the view types against `@solidjs/web` at the kit's version | tehas publishes the context as a schema but no TypeScript type of it, and does not offer its kit's types to plugin views | tehas-factory#3305 for the kit's types |
 | D4 | R13 | the models' and the driver's tests run in Node on the stub (`bin/test`), not as `dist/test/` in the engine | `tehas plugin test` does not exist yet | tehas-factory#3297 |
 | D5 | R14, plugin standard sections 4 and 13 | the manifest is checked against a copy of the schema (`schema/manifest.schema.json`), not the host's `api/` schema, and the `plugin` job's `tehas plugin check` is a placeholder that does not fail | tehas does not publish the schema or the command yet | tehas-factory#3301 and #3297 |
 | D6 | A5 | no end-to-end run against a real or fixture host before a tag; only the simulator | no tehas release runs `"plugin": 2` plugins yet | a tehas release runs plugin v2 |
@@ -138,7 +138,7 @@ Each band names its evidence.
 | R4 | mostly | the snapshot parsed once into `Reading` (`src/view/host.model.ts`); `untyped` 0; `Ctx` hand-declared (D3) |
 | R5 | mostly | `public-items` report; modules by knowledge |
 | R6 | met | read and write failures become `failed` answers, logged once (`src/driver/main.ts`); `tests/driver.test.ts` |
-| R7 | met | `tests/driver.test.ts` runs `run(ctx)` on the stub; `tests/model.test.ts`, `tests/view.test.ts` |
+| R7 | met | `tests/driver.test.ts` runs `run` on the stub, with the context as JSON text; `tests/model.test.ts`, `tests/view.test.ts` |
 | R8 | met | `driver-imports`, `computed-import`, `kit-solid-import` at 0 |
 | R9 | met | no external API (section 3), nothing frozen |
 | R10 | met | single-purpose pull requests |
