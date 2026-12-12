@@ -13,6 +13,7 @@ import path from "node:path";
 import { beforeEach, test } from "node:test";
 import { type Answer, OUT as DRIVER_OUT, REFRESH as DRIVER_REFRESH, FEED, failed, ok } from "#dist/driver/host.js";
 import { run } from "#dist/driver/main.js";
+import { drive, outName } from "../sim/drive.ts";
 import { isRefreshAnswer, type RefreshAnswer, OUT as VIEW_OUT, REFRESH as VIEW_REFRESH } from "#dist/view/host.model.js";
 import { root } from "../sim/root.ts";
 import { stand } from "../sim/stub/state.ts";
@@ -59,9 +60,9 @@ function disagreements(driver: DriverSide, view: ViewSide, actions: readonly str
 // the stub (a copy done, a feed missing).
 function driverAnswers(): unknown[] {
   stand.files.set(FEED, new TextEncoder().encode('{"host":{}}'));
-  const done = run({ trigger: "press", action: DRIVER_REFRESH });
+  const done = drive(run, { trigger: "press" });
   stand.files.delete(FEED);
-  const missing = run({ trigger: "press", action: DRIVER_REFRESH });
+  const missing = drive(run, { trigger: "press" });
   return [ok(0), ok(2048), failed("test-why"), done, missing];
 }
 
@@ -77,7 +78,7 @@ const sameType: Same<Answer, RefreshAnswer> = true;
 
 beforeEach(() => stand.reset());
 
-const driverSide = (): DriverSide => ({ out: DRIVER_OUT, refresh: DRIVER_REFRESH, answers: driverAnswers() });
+const driverSide = (): DriverSide => ({ out: outName(DRIVER_OUT) ?? DRIVER_OUT, refresh: DRIVER_REFRESH, answers: driverAnswers() });
 const viewSide: ViewSide = { out: VIEW_OUT, refresh: VIEW_REFRESH, accepts: isRefreshAnswer };
 
 test("the driver and the view agree: the output file, the action's name and the answer's shape", () => {
@@ -89,8 +90,8 @@ test("a mutant on either side is caught: each changes one thing the two share", 
   const driver = driverSide();
   const actions = manifestActions();
   const mutants: [string, DriverSide, ViewSide][] = [
-    ["the driver writes another output file", { ...driver, out: "/out/hosts.json" }, viewSide],
-    ["the view reads another output file", driver, { ...viewSide, out: "/out/hosts.json" }],
+    ["the driver writes another output file", { ...driver, out: "hosts.json" }, viewSide],
+    ["the view reads another output file", driver, { ...viewSide, out: "hosts.json" }],
     ["the driver names the action differently", { ...driver, refresh: "reload" }, viewSide],
     ["the view presses another action", driver, { ...viewSide, refresh: "Refresh" }],
     ["the driver answers size for bytes", { ...driver, answers: [{ state: "ok", size: 2048 }] }, viewSide],

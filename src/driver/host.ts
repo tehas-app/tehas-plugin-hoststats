@@ -19,11 +19,10 @@ export interface Clock {
   missed: number;
 }
 
-/** The run's context (spec v2 rev 8 part 5): why it started, for a press its action, for a timed run its schedule. */
+/** The run's context (api/plugin-ctx.schema.json): why it started, and for a timed run its schedule. */
 export interface Ctx {
-  /** `clock`, `press` or `once`; a later minor may add values. */
-  trigger?: string;
-  action?: string;
+  /** `clock`, `press` or `once` among others; a later release may add words, which read as unknown. */
+  trigger: string;
   clock?: Clock;
 }
 
@@ -31,7 +30,7 @@ export interface Ctx {
 export const FEED = "/feed/host.json";
 /** The snapshot's copy in the run's output, which the view draws. */
 export const OUT = "/out/host.json";
-/** The manifest's one action, the press that asks for the snapshot now. */
+/** The manifest's one action, the press that asks for the snapshot now; the context names no action, so a press copies like any run. */
 export const REFRESH = "refresh";
 /** The trigger of the timed run, every:1m. */
 export const CLOCK = "clock";
@@ -41,12 +40,6 @@ export type Answer = { state: "ok"; bytes: number } | { state: "failed"; why: st
 
 export const ok = (bytes: number): Answer => ({ state: "ok", bytes });
 export const failed = (why: string): Answer => ({ state: "failed", why });
-
-/** The press of a named action that is not this driver's, as its reason; null when the press is the refresh. */
-export function unknownPress(ctx: Ctx): string | null {
-  if (ctx.trigger !== "press") return null;
-  return ctx.action === REFRESH ? null : `no action ${String(ctx.action)}`;
-}
 
 /** What the log calls the run: the timed run, or refresh for a press or a run by hand. */
 export const source = (ctx: Ctx): string => (ctx.trigger === CLOCK ? CLOCK : REFRESH);
