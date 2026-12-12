@@ -49,7 +49,8 @@ answers.
   the floorplan block).
 - **R13, pure models.** The view models and the driver's core read no DOM,
   network, clock or storage; every host call is made in `main.ts`, the one
-  shell module `run(ctx)` drives.
+  shell module `run(raw)` drives; `run` takes the
+  context as JSON text and returns the answer as JSON text.
 - **R14, the host's surfaces.** Files, state and the model only through the
   `tehas` module; heavy compute in the plugin's own WebAssembly module.
 - **R15, the prototype is the oracle.** `prototype/index.html` draws the
@@ -86,9 +87,10 @@ answers.
 Each is written in full, with its reason, in `docs/architecture.md`
 section 8.
 
-- **D1, R1.** The output file `/out/host.json`, the action `refresh` and
-  the refresh answer's shape are written in the driver's core and the
-  view's model, which are built apart. `tests/agreement.test.ts` fails when
+- **D1, R1.** The output file `/out/host.json` (the view reads it by its
+  bare name `host.json`), the action `refresh` and the refresh answer's
+  shape are written in the driver's core and the view's model, which are
+  built apart. `tests/agreement.test.ts` fails when
   the two disagree.
 - **D2, R11 and R15.** The view's own element, port module and tokens,
   and a prototype without the kit, until tehas offers its kit to plugin
@@ -186,7 +188,7 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
 - **One type per seam.** `Reading` is the one shape of the snapshot the
   view draws.
 - **Pure core, effects at the edge, host calls behind one module.**
-  `unknownPress(ctx)` is pure; only `main.ts` calls `fs.read` or
+  The driver's core in `host.ts` is pure; only `main.ts` calls `fs.read` or
   `fs.write` (and `model-pure` in `.tehas/architecture.toml` checks it).
 - **Errors as values, no swallowed catch** (*lint*:
   `noEmptyBlockStatements`). `copy` returns `failed(why)`.
@@ -199,5 +201,5 @@ Rules marked *lint* are in `biome.json`; the rest are for review.
   having two callers; `Step<T>` does, a conditional type to save a line
   does not.
 - **ISO dates at the seam.** `at: now.toISOString()`, never a local string.
-- **Tests at the interface.** Test `run(ctx)` and what it writes, on the
+- **Tests at the interface.** Test `run` with a JSON context and what it writes, on the
   stub, not a private helper.
