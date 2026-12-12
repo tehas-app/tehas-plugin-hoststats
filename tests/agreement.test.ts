@@ -13,8 +13,8 @@ import path from "node:path";
 import { beforeEach, test } from "node:test";
 import { type Answer, OUT as DRIVER_OUT, REFRESH as DRIVER_REFRESH, FEED, failed, ok } from "#dist/driver/host.js";
 import { run } from "#dist/driver/main.js";
-import { drive, outName } from "../sim/drive.ts";
 import { isRefreshAnswer, type RefreshAnswer, OUT as VIEW_OUT, REFRESH as VIEW_REFRESH } from "#dist/view/host.model.js";
+import { drive, outName } from "../sim/drive.ts";
 import { root } from "../sim/root.ts";
 import { stand } from "../sim/stub/state.ts";
 
