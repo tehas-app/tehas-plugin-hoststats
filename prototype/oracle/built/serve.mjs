@@ -6,7 +6,8 @@
 // host says in the sample world chosen last (POST /_reset, its name in the
 // body; live when it names none): the last run's output files and the
 // refresh presses' answers. The snapshot is tests/fixtures/host.json, its
-// time set from now, as the prototype's is.
+// time set from now, as the prototype's is, named host.json as the host
+// names a run's output file to a view: by its name below the out folder.
 
 import fs from "node:fs";
 import http from "node:http";
@@ -16,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const VIEW = path.join(ROOT, "dist", "view");
 const SNAPSHOT = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "host.json"), "utf8"));
-const OUT = "/out/host.json";
+const OUT = "host.json";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
 // Each sample world: how old the snapshot is (none: no snapshot at all),

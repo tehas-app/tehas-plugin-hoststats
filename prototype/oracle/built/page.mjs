@@ -4,8 +4,8 @@
 // The built view as the oracle runs it: dist/view/host.js, imported as
 // served, in the page the fixture serves (dist/view/index.html). Page.start
 // plays the host element around it, as sim/gate.ts does in a browser: on
-// the load it hands the view one port, answers `ready` with the last run's
-// output and each press of refresh with the plan's next answer, each with
+// the load it hands the view one port, answers `ready` with a `context`
+// message, then the last run's output, and each press of refresh with the plan's next answer, each with
 // the next single-use nonce; a press of any other action is refused by name.
 // What the host says is the fixture's sample world (serve.mjs, /_plan).
 
@@ -35,6 +35,7 @@ export const Page = {
         const d = m.data;
         if (d?.type === "ready") {
           issued = nonce();
+          send({ type: "context", part: "hoststats", view: "host", theme: "light", locale: "en", protocol: 1, framed: "1.4.0" });
           send({ type: "output", run: { id: "test-run-1", at: "2000-01-01T00:00:00.000Z" }, files: plan.files, next: issued });
         } else if (d?.type === "press" && d.nonce === issued) {
           issued = nonce();

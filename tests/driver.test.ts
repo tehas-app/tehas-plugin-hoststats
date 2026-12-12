@@ -116,6 +116,14 @@ test("a trigger word the driver does not know reads as unknown, and logs as the 
   assert.deepEqual(stand.logs, [`${REFRESH}: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
 });
 
+test("a context with no trigger copies as the refresh, and answers", () => {
+  putFeed(FIXTURE);
+  const answer = JSON.parse(run("{}")) as Answer;
+  assert.deepEqual(answer, { state: "ok", bytes: FIXTURE.length });
+  assert.deepEqual([...(outBytes() ?? [])], [...FIXTURE]);
+  assert.deepEqual(stand.logs, [`${REFRESH}: copied ${FIXTURE.length} byte(s) to ${OUT}`]);
+});
+
 test("the context goes in as JSON text and the answer comes out as JSON text", () => {
   putFeed(FIXTURE);
   const raw = run('{"trigger":"press"}');
