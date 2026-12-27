@@ -32,11 +32,13 @@ A timed run each minute (`every:1m`), a press of "refresh", or a run by
 hand. Each run copies the snapshot. A timed run that stands for missed
 dues copies once. The 1.x view polled its feed every 5 seconds; under
 spec v2 the view fetches nothing, so the timed run takes the poll's place
-at the spec's floor of one minute. Pressing Refresh runs the driver again
-and shows its answer on the status line; the drawn snapshot comes from the
-output the host pushes to the frame, and follows every re-push the view
-wrapper of tehas-factory#3305 gives. The live view frame waits on that
-wrapper.
+at the spec's floor of one minute.
+
+**Refresh** starts one run and shows that run's answer on the status line. It
+does not redraw the snapshot: the view draws the first output the host sends
+after the frame loads and drops every later one, a timed run's included, so
+a newer reading needs a reload. That is a known fault of
+`src/view/source.ts`, and stays until the view is next changed.
 
 The view calls a snapshot older than 90 seconds stale; 1.x said 30, for
 its 5-second poll. Timed runs land about 60 to 81 seconds apart, so a
@@ -88,6 +90,10 @@ Develop on the simulator:
 bin/sim                    # the ok scenario, with a Refresh button
 bin/sim --scenario no-feed # the answer when there is no snapshot
 ```
+
+**It waits for a source.** `/feed/host.json` is all this plugin reads, and no
+tehas release writes it yet (tehas-factory#3372). Without it every run
+answers that the feed is unreadable, and the view has nothing to draw.
 
 **Not installable yet.** The tehas on `v2.1` reads manifest version 2
 and refuses version 1 (tehas-factory#3417), and its manifest tests
