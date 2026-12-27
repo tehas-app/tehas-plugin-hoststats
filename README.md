@@ -1,4 +1,4 @@
-# tehas-plugin-hoststats
+# Hoststats Plugin (tehas-plugin-hoststats)
 
 A [tehas](https://github.com/tehas-app/tehas) plugin: the machine the
 factory runs on, as a view. It draws the readings (CPUs, load, CPU and
