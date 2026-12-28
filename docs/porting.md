@@ -15,7 +15,8 @@ template's `docs/porting.md`; this is what it took here.
    copy; `architecture.toml` was taken and hoststats's own files named in
    its checks, which `bin/validate` now requires: it refuses a glob that
    matches no file.
-2. `driver/main.mjs` went to `src/driver/main.ts` exporting `run(ctx)`.
+2. `driver/main.mjs` went to `src/driver/main.ts` exporting `run`, which later took its context and answer as JSON text
+   (`run(raw: string): string`).
    The 1.x refresh copied the view's files to `/out`; the v2 run reads the
    `feed:host` input at `/feed/host.json` and copies those bytes,
    unchanged, to `/out/host.json`. `fs.read` and `fs.write` from the
