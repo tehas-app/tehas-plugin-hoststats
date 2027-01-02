@@ -24,7 +24,35 @@ concurrency:
   group: check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # A push whose content passed the jobs below on its own pull request does not
+  # run them again (tehas-standard, repository.md §8). It only reads the API;
+  # what it cannot show leaves them to run. On a pull request it says nothing.
+  seen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      passed: ${{ steps.seen.outputs.passed }}
+    steps:
+      - id: seen
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        uses: tehas-app/tehas-standard/actions/seen-tree@80a5969b03637a6f3edba37427a5d0caf72d30c6 # 2027-01-02, #244
+        with:
+          workflow: check.yml
+          head-prefixes: all
+          jobs: |
+            types
+            plugin
+            check
+            oracle
+
   types:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -44,6 +72,8 @@ jobs:
         run: shellcheck -x bin/*
 
   plugin:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -71,6 +101,8 @@ jobs:
         run: echo "tehas plugin check is not available yet (tehas-factory#3301); skipped"
 
   check:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -117,6 +149,8 @@ jobs:
           fi
 
   oracle:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.passed != 'true' }}
     # The scenarios of prototype/oracle/ on the prototype and on the
     # dist/view/ that bin/build makes here: dist/ is never tracked.
     runs-on: ubuntu-24.04
